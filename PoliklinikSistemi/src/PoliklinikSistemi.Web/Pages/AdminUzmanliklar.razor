@@ -1,0 +1,215 @@
+@page "/admin/uzmanliklar"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Uzmanlık Yönetimi — Admin</PageTitle>
+<Toast @ref="toast" />
+
+<div class="animate-fade">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <button class="btn btn-outline" style="margin-bottom: 1rem;" @onclick='() => Navigation.NavigateTo("admin")'>
+                <i class="fas fa-arrow-left"></i> Admin Paneli
+            </button>
+            <h1 style="color: var(--primary);"><i class="fas fa-stethoscope"></i> Uzmanlık Yönetimi</h1>
+            <p style="color: var(--text-muted);">Sistemdeki uzmanlık alanlarını yönetin.</p>
+        </div>
+        <button class="btn btn-primary" @onclick="() => AcModal()">
+            <i class="fas fa-plus"></i> Yeni Uzmanlık
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;">
+            @for (int i = 0; i < 6; i++)
+            {
+                <div class="card skeleton" style="height: 140px;"></div>
+            }
+        </div>
+    }
+    else if (!uzmanliklar.Any())
+    {
+        <div class="card" style="text-align: center; padding: 4rem 2rem;">
+            <div style="font-size: 3rem; color: var(--border); margin-bottom: 1rem;"><i class="fas fa-stethoscope"></i></div>
+            <h3>Uzmanlık alanı bulunamadı</h3>
+            <p style="color: var(--text-muted);">Henüz hiçbir uzmanlık alanı eklenmemiş.</p>
+        </div>
+    }
+    else
+    {
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;">
+            @foreach (var u in uzmanliklar)
+            {
+                <div class="card uzm-item">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                        <div class="uzm-icon-wrap">
+                            <span style="font-size: 2rem;">@u.Ikon</span>
+                        </div>
+                        <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" @onclick="() => AcModal(u)">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </div>
+                    <div style="margin-top: 1rem;">
+                        <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-dark);">@u.Ad</div>
+                        @if (!string.IsNullOrEmpty(u.Aciklama))
+                        {
+                            <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; line-height: 1.4;">@u.Aciklama</div>
+                        }
+                    </div>
+                    <div style="margin-top: 1rem; font-size: 0.78rem; color: var(--primary); font-weight: 600; background: var(--primary-light); padding: 0.25rem 0.75rem; border-radius: 20px; display: inline-block;">
+                        ID: #@u.Id
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Uzmanlık Ekle/Düzenle Modal -->
+@if (modalAcik)
+{
+    <div class="confirm-overlay" @onclick="() => modalAcik = false">
+        <div class="confirm-dialog" style="max-width: 480px; text-align: left;" @onclick:stopPropagation="true">
+            <h3 style="margin-bottom: 1.5rem; color: var(--primary);">
+                <i class="fas @(editUzmanlik?.Id > 0 ? "fa-edit" : "fa-plus")"></i>
+                @(editUzmanlik?.Id > 0 ? "Uzmanlık Düzenle" : "Yeni Uzmanlık Ekle")
+            </h3>
+
+            <div style="display: flex; flex-direction: column; gap: 1.1rem;">
+                <div>
+                    <label class="form-label">Uzmanlık Adı *</label>
+                    <input class="form-control" @bind="form.Ad" placeholder="örn. Kardiyoloji" />
+                </div>
+                <div>
+                    <label class="form-label">İkon (Emoji) *</label>
+                    <input class="form-control" @bind="form.Ikon" placeholder="örn. ❤️" maxlength="4" />
+                    <small style="color: var(--text-muted); font-size: 0.8rem;">Bir emoji veya simge girin.</small>
+                </div>
+                <div>
+                    <label class="form-label">Açıklama</label>
+                    <textarea class="form-control" style="height: 80px; resize: none;" @bind="form.Aciklama"
+                              placeholder="Bu uzmanlık alanı hakkında kısa bilgi..."></textarea>
+                </div>
+                <!-- Hızlı emoji seç -->
+                <div>
+                    <label class="form-label">Hızlı İkon Seçimi</label>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        @foreach (var emoji in ikonlar)
+                        {
+                            <button type="button" class="emoji-btn @(form.Ikon == emoji ? "emoji-selected" : "")"
+                                    @onclick="() => form.Ikon = emoji">
+                                @emoji
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(formHata))
+            {
+                <div style="margin-top: 1rem; background: #fee2e2; color: #dc2626; padding: 0.75rem; border-radius: 8px; font-size: 0.9rem;">
+                    <i class="fas fa-exclamation-circle"></i> @formHata
+                </div>
+            }
+
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem; justify-content: flex-end;">
+                <button class="btn btn-outline" @onclick="() => modalAcik = false">İptal</button>
+                <button class="btn btn-primary" @onclick="Kaydet" disabled="@isSaving">
+                    @if (isSaving) { <i class="fas fa-spinner fa-spin"></i> }
+                    else { <i class="fas fa-save"></i> }
+                    Kaydet
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .uzm-item {
+        border-top: 4px solid var(--primary);
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .uzm-item:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(26,111,191,0.15); }
+    .uzm-icon-wrap {
+        width: 56px; height: 56px; border-radius: 14px;
+        background: var(--primary-light);
+        display: flex; align-items: center; justify-content: center;
+    }
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.4rem; }
+    .confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 10000; backdrop-filter: blur(4px); }
+    .confirm-dialog { background: white; border-radius: 16px; padding: 2rem; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+    .skeleton { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    @@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .emoji-btn { width: 40px; height: 40px; border: 2px solid var(--border); border-radius: 8px; background: white; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+    .emoji-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+    .emoji-selected { border-color: var(--primary) !important; background: var(--primary-light) !important; box-shadow: 0 0 0 3px rgba(26,111,191,0.2); }
+</style>
+
+@code {
+    private Toast toast = null!;
+    private List<UzmanlikDto> uzmanliklar = new();
+    private bool isLoading = true;
+    private bool modalAcik = false;
+    private bool isSaving = false;
+    private string? formHata;
+    private UzmanlikDto? editUzmanlik;
+    private UzmanlikFormModel form = new();
+
+    private static readonly string[] ikonlar =
+    {
+        "❤️", "🧠", "🦴", "👁️", "👂", "🦷", "🫁", "🫀", "💊", "🩺",
+        "🔬", "🧬", "🩻", "🤧", "🩹", "👶", "🧓", "💉", "🏥", "⚕️"
+    };
+
+    protected override async Task OnInitializedAsync() => await Yukle();
+
+    private async Task Yukle()
+    {
+        isLoading = true;
+        uzmanliklar = await Api.GetUzmanliklar();
+        isLoading = false;
+    }
+
+    private void AcModal(UzmanlikDto? uzmanlik = null)
+    {
+        editUzmanlik = uzmanlik;
+        formHata = null;
+        form = uzmanlik != null
+            ? new UzmanlikFormModel { Ad = uzmanlik.Ad, Ikon = uzmanlik.Ikon, Aciklama = uzmanlik.Aciklama }
+            : new UzmanlikFormModel();
+        modalAcik = true;
+    }
+
+    private async Task Kaydet()
+    {
+        if (string.IsNullOrWhiteSpace(form.Ad) || string.IsNullOrWhiteSpace(form.Ikon))
+        {
+            formHata = "Ad ve İkon zorunludur.";
+            return;
+        }
+        isSaving = true;
+        formHata = null;
+
+        var (ok, mesaj) = await Api.UzmanlikEkle(form.Ad, form.Ikon, form.Aciklama ?? "");
+        if (ok)
+        {
+            modalAcik = false;
+            await Yukle();
+            toast.Success(mesaj);
+        }
+        else
+        {
+            formHata = mesaj;
+        }
+        isSaving = false;
+    }
+
+    class UzmanlikFormModel
+    {
+        public string Ad { get; set; } = "";
+        public string Ikon { get; set; } = "";
+        public string Aciklama { get; set; } = "";
+    }
+}

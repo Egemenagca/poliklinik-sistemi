@@ -1,0 +1,64 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.Domain", "src\PoliklinikSistemi.Domain\PoliklinikSistemi.Domain.csproj", "{8C85705C-F1E5-40F3-9017-B61BE36CBE1B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.Application", "src\PoliklinikSistemi.Application\PoliklinikSistemi.Application.csproj", "{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.Infrastructure", "src\PoliklinikSistemi.Infrastructure\PoliklinikSistemi.Infrastructure.csproj", "{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.API", "src\PoliklinikSistemi.API\PoliklinikSistemi.API.csproj", "{279C51C7-A17D-40BF-9874-0585A746C4D5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.Web", "src\PoliklinikSistemi.Web\PoliklinikSistemi.Web.csproj", "{44CB8A2E-1995-42C6-BA37-D126FAD6EC37}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ml", "ml", "{5F28298E-76AD-4779-B842-FAFC9D985413}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoliklinikSistemi.MLTrainer", "ml\PoliklinikSistemi.MLTrainer\PoliklinikSistemi.MLTrainer.csproj", "{ED6BE888-2F08-487A-B88F-36DE872B4EE8}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8C85705C-F1E5-40F3-9017-B61BE36CBE1B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8C85705C-F1E5-40F3-9017-B61BE36CBE1B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8C85705C-F1E5-40F3-9017-B61BE36CBE1B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8C85705C-F1E5-40F3-9017-B61BE36CBE1B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{279C51C7-A17D-40BF-9874-0585A746C4D5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{279C51C7-A17D-40BF-9874-0585A746C4D5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{279C51C7-A17D-40BF-9874-0585A746C4D5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{279C51C7-A17D-40BF-9874-0585A746C4D5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{44CB8A2E-1995-42C6-BA37-D126FAD6EC37}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{44CB8A2E-1995-42C6-BA37-D126FAD6EC37}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{44CB8A2E-1995-42C6-BA37-D126FAD6EC37}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{44CB8A2E-1995-42C6-BA37-D126FAD6EC37}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ED6BE888-2F08-487A-B88F-36DE872B4EE8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ED6BE888-2F08-487A-B88F-36DE872B4EE8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ED6BE888-2F08-487A-B88F-36DE872B4EE8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ED6BE888-2F08-487A-B88F-36DE872B4EE8}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{8C85705C-F1E5-40F3-9017-B61BE36CBE1B} = {CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}
+		{2CA38915-2276-4C7C-AAFA-1AB7E775B1CA} = {CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}
+		{BCDD53D7-AC7F-4347-91E0-7CD3A0A604DA} = {CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}
+		{279C51C7-A17D-40BF-9874-0585A746C4D5} = {CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}
+		{44CB8A2E-1995-42C6-BA37-D126FAD6EC37} = {CEA944E3-C050-4CFE-A2DE-EA3A0F5217E7}
+		{ED6BE888-2F08-487A-B88F-36DE872B4EE8} = {5F28298E-76AD-4779-B842-FAFC9D985413}
+	EndGlobalSection
+EndGlobal

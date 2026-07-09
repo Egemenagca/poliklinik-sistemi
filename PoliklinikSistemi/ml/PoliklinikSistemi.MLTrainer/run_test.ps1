@@ -1,0 +1,1 @@
+Start-Process -FilePath "dotnet" -ArgumentList "run" -NoNewWindow -Wait -RedirectStandardOutput "C:\Users\egeme\Desktop\poliklinik\PoliklinikSistemi\ml\PoliklinikSistemi.MLTrainer\ps_out.txt" -RedirectStandardError "C:\Users\egeme\Desktop\poliklinik\PoliklinikSistemi\ml\PoliklinikSistemi.MLTrainer\ps_err.txt"

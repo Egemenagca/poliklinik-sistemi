@@ -1,0 +1,167 @@
+@page "/randevularim"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Randevularım — Poliklinik</PageTitle>
+<Toast @ref="toast" />
+<ConfirmDialog @ref="confirmDialog" Title="Randevu İptal"
+               Message="@($"#{iptalEdilecekId} numaralı randevunuzu iptal etmek istediğinizden emin misiniz?")"
+               OnConfirm="IptalOnayla" OnCancel="EventCallback.Empty" Type="warning" />
+
+<div class="animate-fade">
+    <div style="margin-bottom: 3rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h1 style="color: var(--primary); margin-bottom: 0.5rem;">Randevularım</h1>
+            <p style="color: var(--text-muted);">Tüm geçmiş ve gelecek randevularınızı buradan takip edebilirsiniz.</p>
+        </div>
+        <button class="btn btn-primary" @onclick='() => Navigation.NavigateTo("randevu-al")'>
+            <i class="fas fa-plus"></i> Yeni Randevu
+        </button>
+    </div>
+
+    <!-- Filtre -->
+    @if (randevular?.Any() == true)
+    {
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+            @foreach (var durum in new[] { "Tümü", "Bekliyor", "Onaylandi", "Tamamlandi", "Iptal" })
+            {
+                <button class="@(aktifFiltre == durum ? "btn btn-primary" : "btn btn-outline")"
+                        style="font-size: 0.85rem; padding: 0.4rem 0.9rem;"
+                        @onclick="() => { aktifFiltre = durum; StateHasChanged(); }">
+                    @GetDurumLabel(durum)
+                </button>
+            }
+        </div>
+    }
+
+    @if (randevular == null)
+    {
+        <div style="text-align: center; padding: 3rem;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i>
+            <p style="margin-top: 1rem;">Randevularınız yükleniyor...</p>
+        </div>
+    }
+    else if (!FiltreliRandevular.Any())
+    {
+        <div class="card" style="text-align: center; padding: 4rem;">
+            <div style="font-size: 3rem; color: var(--border); margin-bottom: 1.5rem;">
+                <i class="fas fa-calendar-times"></i>
+            </div>
+            <h3>@(aktifFiltre == "Tümü" ? "Henüz randevunuz bulunmuyor" : "Bu filtrede randevu bulunamadı")</h3>
+            <p style="color: var(--text-muted); margin-bottom: 2rem;">
+                @(aktifFiltre == "Tümü" ? "Sağlığınız için hemen bir randevu planlayın." : "Farklı bir filtre seçiniz.")
+            </p>
+            @if (aktifFiltre == "Tümü")
+            {
+                <button class="btn btn-outline" @onclick='() => Navigation.NavigateTo("randevu-al")'>Randevu Al</button>
+            }
+        </div>
+    }
+    else
+    {
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            @foreach (var r in FiltreliRandevular.OrderByDescending(x => x.RandevuTarihi).ThenByDescending(x => x.RandevuSaati))
+            {
+                <div class="card" style="display: flex; gap: 2rem; align-items: center; padding: 1.5rem; border-left: 4px solid @GetDurumRenk(r.Durum); flex-wrap: wrap;">
+                    <!-- Tarih Badge -->
+                    <div style="background: var(--primary-light); color: var(--primary); padding: 1rem; border-radius: var(--radius-md); text-align: center; min-width: 100px; flex-shrink: 0;">
+                        <div style="font-size: 0.8rem; text-transform: uppercase; font-weight: 700;">@r.RandevuTarihi.ToString("MMM")</div>
+                        <div style="font-size: 1.5rem; font-weight: 700;">@r.RandevuTarihi.Day</div>
+                        <div style="font-size: 0.8rem;">@r.RandevuSaati.ToString(@"hh\:mm")</div>
+                    </div>
+
+                    <!-- Bilgiler -->
+                    <div style="flex-grow: 1; min-width: 200px;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                            <span class="uzmanlik-badge">@r.UzmanlikAdi</span>
+                            <span style="font-size: 0.85rem; color: var(--text-muted);">ID: #@r.Id</span>
+                        </div>
+                        <h3 style="margin: 0; font-size: 1.25rem;">@r.DoktorAdi</h3>
+                        @if (!string.IsNullOrEmpty(r.HastaNotlari))
+                        {
+                            <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
+                                <i class="fas fa-info-circle"></i> @r.HastaNotlari
+                            </p>
+                        }
+                        @if (!string.IsNullOrEmpty(r.DoktorNotlari))
+                        {
+                            <div style="margin-top: 0.5rem; padding: 0.5rem 0.75rem; background: #e0f2fe; border-radius: 8px; font-size: 0.85rem; color: #0369a1;">
+                                <i class="fas fa-user-md"></i> <strong>Doktor Notu:</strong> @r.DoktorNotlari
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Durum & Aksiyonlar -->
+                    <div style="text-align: right; flex-shrink: 0;">
+                        <div style="margin-bottom: 0.75rem;">
+                            <span style="background: @GetDurumArka(r.Durum); color: @GetDurumRenk(r.Durum); padding: 0.4rem 1rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                                @GetDurumLabel(r.Durum)
+                            </span>
+                        </div>
+                        @if ((r.Durum == "Bekliyor" || r.Durum == "Onaylandi") && r.RandevuTarihi > DateTime.Now)
+                        {
+                            <button class="btn btn-outline" style="color: var(--danger); border-color: var(--danger); padding: 0.4rem 0.8rem; font-size: 0.8rem;"
+                                    @onclick="() => IptalOnay(r.Id)">
+                                <i class="fas fa-times"></i> İptal Et
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private Toast toast = null!;
+    private ConfirmDialog confirmDialog = null!;
+    private List<RandevuDto>? randevular;
+    private string aktifFiltre = "Tümü";
+    private int? iptalEdilecekId;
+
+    private IEnumerable<RandevuDto> FiltreliRandevular =>
+        aktifFiltre == "Tümü" ? randevular! : randevular!.Where(r => r.Durum == aktifFiltre);
+
+    protected override async Task OnInitializedAsync()
+    {
+        randevular = await Api.GetBenimRandevularim();
+    }
+
+    private void IptalOnay(int id)
+    {
+        iptalEdilecekId = id;
+        confirmDialog.Show();
+    }
+
+    private async Task IptalOnayla()
+    {
+        if (!iptalEdilecekId.HasValue) return;
+        var (ok, mesaj) = await Api.RandevuIptal(iptalEdilecekId.Value);
+        if (ok)
+        {
+            var r = randevular?.FirstOrDefault(x => x.Id == iptalEdilecekId.Value);
+            if (r != null) r.Durum = "Iptal";
+            toast.Success(mesaj);
+        }
+        else toast.Error(mesaj);
+        iptalEdilecekId = null;
+    }
+
+    private string GetDurumLabel(string d) => d switch
+    {
+        "Bekliyor" => "⏳ Bekliyor", "Onaylandi" => "✅ Onaylandı",
+        "Tamamlandi" => "🏁 Tamamlandı", "Iptal" => "❌ İptal Edildi",
+        "Tümü" => "Tümü", _ => d
+    };
+    private string GetDurumRenk(string d) => d switch
+    {
+        "Bekliyor" => "#f59e0b", "Onaylandi" => "#10b981",
+        "Tamamlandi" => "#3b82f6", "Iptal" => "#ef4444", _ => "#6b7280"
+    };
+    private string GetDurumArka(string d) => d switch
+    {
+        "Bekliyor" => "#fef3c7", "Onaylandi" => "#d1fae5",
+        "Tamamlandi" => "#dbeafe", "Iptal" => "#fee2e2", _ => "#f3f4f6"
+    };
+}

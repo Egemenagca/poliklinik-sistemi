@@ -1,0 +1,6 @@
+@PoliklinikSistemi.API_HostAddress = http://localhost:5086
+
+GET {{PoliklinikSistemi.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

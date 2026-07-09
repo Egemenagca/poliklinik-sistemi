@@ -1,0 +1,185 @@
+@page "/admin/kullanicilar"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Kullanıcı Yönetimi — Admin</PageTitle>
+
+<Toast @ref="toast" />
+<ConfirmDialog @ref="confirmDialog" Title="@confirmTitle" Message="@confirmMessage"
+               OnConfirm="OnConfirmAction" OnCancel="EventCallback.Empty" />
+
+<div class="animate-fade">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <button class="btn btn-outline" style="margin-bottom: 1rem;" @onclick='() => Navigation.NavigateTo("admin")'>
+                <i class="fas fa-arrow-left"></i> Admin Paneli
+            </button>
+            <h1 style="color: var(--primary);"><i class="fas fa-users"></i> Kullanıcı Yönetimi</h1>
+        </div>
+    </div>
+
+    <!-- Filtreler -->
+    <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+            <input class="form-control" style="flex: 1; min-width: 200px;" type="text"
+                   placeholder="İsim veya e-posta ara..." @bind="aramaText" @oninput="Ara" />
+            <select class="form-control" style="width: 160px;" @bind="seciliRol" @bind:after="Yukle">
+                <option value="">Tüm Roller</option>
+                <option value="Hasta">Hasta</option>
+                <option value="Doktor">Doktor</option>
+                <option value="Admin">Admin</option>
+            </select>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div style="text-align: center; padding: 3rem;"><i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i></div>
+    }
+    else if (!kullanicilar.Any())
+    {
+        <div class="card" style="text-align: center; padding: 3rem;">
+            <i class="fas fa-user-slash" style="font-size: 2.5rem; color: var(--border); margin-bottom: 1rem;"></i>
+            <p>Kullanıcı bulunamadı.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card" style="overflow: hidden; padding: 0;">
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background: var(--bg-color); border-bottom: 2px solid var(--border);">
+                            <th style="padding: 1rem; text-align: left; font-size: 0.85rem; color: var(--text-muted);">KULLANICI</th>
+                            <th style="padding: 1rem; text-align: left; font-size: 0.85rem; color: var(--text-muted);">E-POSTA</th>
+                            <th style="padding: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">ROL</th>
+                            <th style="padding: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">DURUM</th>
+                            <th style="padding: 1rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">İŞLEMLER</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var k in kullanicilar)
+                        {
+                            <tr style="border-bottom: 1px solid var(--border); transition: background 0.15s; background: @(hoveredId == k.Id ? "var(--bg-color)" : "white");"
+                                @onmouseenter="() => hoveredId = k.Id" @onmouseleave="() => hoveredId = null">
+                                <td style="padding: 1rem;">
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; flex-shrink: 0;">
+                                            @k.Ad.FirstOrDefault()@k.Soyad.FirstOrDefault()
+                                        </div>
+                                        <div>
+                                            <div style="font-weight: 600;">@k.Ad @k.Soyad</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td style="padding: 1rem; color: var(--text-muted); font-size: 0.9rem;">@k.Email</td>
+                                <td style="padding: 1rem; text-align: center;">
+                                    <select class="form-control" style="width: auto; font-size: 0.85rem; padding: 0.3rem 0.6rem;"
+                                            value="@k.Rol" @onchange="e => RolDegistir(k, e.Value?.ToString() ?? k.Rol)">
+                                        <option value="Hasta">Hasta</option>
+                                        <option value="Doktor">Doktor</option>
+                                        <option value="Admin">Admin</option>
+                                    </select>
+                                </td>
+                                <td style="padding: 1rem; text-align: center;">
+                                    @if (k.IsLocked)
+                                    {
+                                        <span style="background: #fee2e2; color: #dc2626; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600;">
+                                            <i class="fas fa-lock"></i> Kilitli
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span style="background: #d1fae5; color: #065f46; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600;">
+                                            <i class="fas fa-check"></i> Aktif
+                                        </span>
+                                    }
+                                </td>
+                                <td style="padding: 1rem; text-align: center;">
+                                    <div style="display: flex; gap: 0.5rem; justify-content: center;">
+                                        <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;"
+                                                @onclick="() => KilitDegistir(k)" title="@(k.IsLocked ? "Kilidi Aç" : "Kilitle")">
+                                            <i class="fas @(k.IsLocked ? "fa-lock-open" : "fa-lock")"></i>
+                                        </button>
+                                        <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);"
+                                                @onclick="() => SilOnay(k)" title="Kullanıcıyı Sil">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div style="padding: 1rem; color: var(--text-muted); font-size: 0.85rem; border-top: 1px solid var(--border);">
+                Toplam @kullanicilar.Count kullanıcı
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private Toast toast = null!;
+    private ConfirmDialog confirmDialog = null!;
+
+    private List<AdminKullaniciDto> kullanicilar = new();
+    private bool isLoading = true;
+    private string aramaText = "";
+    private string seciliRol = "";
+    private string? hoveredId;
+    private string confirmTitle = "";
+    private string confirmMessage = "";
+    private Func<Task>? pendingAction;
+
+    protected override async Task OnInitializedAsync() => await Yukle();
+
+    private async Task Yukle()
+    {
+        isLoading = true;
+        kullanicilar = await Api.GetAdminKullanicilar(
+            string.IsNullOrEmpty(seciliRol) ? null : seciliRol,
+            string.IsNullOrEmpty(aramaText) ? null : aramaText);
+        isLoading = false;
+    }
+
+    private async Task Ara(ChangeEventArgs e)
+    {
+        aramaText = e.Value?.ToString() ?? "";
+        await Yukle();
+    }
+
+    private async Task RolDegistir(AdminKullaniciDto k, string yeniRol)
+    {
+        var (ok, mesaj) = await Api.AdminRolDegistir(k.Id, yeniRol);
+        if (ok) { k.Rol = yeniRol; toast.Success(mesaj); }
+        else toast.Error(mesaj);
+    }
+
+    private async Task KilitDegistir(AdminKullaniciDto k)
+    {
+        var (ok, mesaj) = await Api.AdminKilitDegistir(k.Id, !k.IsLocked);
+        if (ok) { await Yukle(); toast.Success(mesaj); }
+        else toast.Error(mesaj);
+    }
+
+    private void SilOnay(AdminKullaniciDto k)
+    {
+        confirmTitle = "Kullanıcıyı Sil";
+        confirmMessage = $"{k.Ad} {k.Soyad} adlı kullanıcı kalıcı olarak silinecek. Emin misiniz?";
+        pendingAction = async () =>
+        {
+            var ok = await Api.AdminKullaniciSil(k.Id);
+            if (ok) { await Yukle(); toast.Success("Kullanıcı silindi."); }
+            else toast.Error("Silme başarısız.");
+        };
+        confirmDialog.Show();
+    }
+
+    private async Task OnConfirmAction()
+    {
+        if (pendingAction != null) await pendingAction();
+        pendingAction = null;
+    }
+}

@@ -1,0 +1,26 @@
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# VS / IDE
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docview
+
+# Build outputs
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+
+# NuGet
+*.nupkg
+packages/
+
+# Logs
+*.log

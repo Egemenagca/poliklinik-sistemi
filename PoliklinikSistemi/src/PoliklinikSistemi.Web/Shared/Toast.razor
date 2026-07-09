@@ -1,0 +1,117 @@
+@inject IJSRuntime JS
+@using System.Timers
+
+<div class="toast-container">
+    @foreach (var toast in _toasts)
+    {
+        <div class="toast toast-@toast.Type animate-fade" style="@(toast.Visible ? "" : "display:none")">
+            <div class="toast-icon">
+                <i class="fas @GetIcon(toast.Type)"></i>
+            </div>
+            <div class="toast-body">
+                <div class="toast-title">@GetTitle(toast.Type)</div>
+                <div class="toast-message">@toast.Message</div>
+            </div>
+            <button class="toast-close" @onclick="() => Remove(toast)">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    }
+</div>
+
+<style>
+    .toast-container {
+        position: fixed;
+        bottom: 1.5rem;
+        right: 1.5rem;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        pointer-events: none;
+    }
+    .toast {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        background: white;
+        border-radius: 12px;
+        padding: 1rem 1.25rem;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+        min-width: 300px;
+        max-width: 420px;
+        pointer-events: all;
+        border-left: 4px solid;
+    }
+    .toast-success { border-color: #10b981; }
+    .toast-error   { border-color: #ef4444; }
+    .toast-info    { border-color: #3b82f6; }
+    .toast-warning { border-color: #f59e0b; }
+    .toast-icon { font-size: 1.3rem; }
+    .toast-success .toast-icon { color: #10b981; }
+    .toast-error   .toast-icon { color: #ef4444; }
+    .toast-info    .toast-icon { color: #3b82f6; }
+    .toast-warning .toast-icon { color: #f59e0b; }
+    .toast-body { flex: 1; }
+    .toast-title { font-weight: 700; font-size: 0.85rem; color: #1e293b; }
+    .toast-message { font-size: 0.9rem; color: #64748b; margin-top: 0.1rem; }
+    .toast-close { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 0.9rem; padding: 0; transition: color 0.2s; }
+    .toast-close:hover { color: #475569; }
+</style>
+
+@code {
+    private List<ToastItem> _toasts = new();
+
+    public void Show(string message, string type = "info")
+    {
+        var toast = new ToastItem { Message = message, Type = type, Visible = true };
+        _toasts.Add(toast);
+        StateHasChanged();
+
+        var timer = new Timer(3500);
+        timer.Elapsed += (s, e) =>
+        {
+            toast.Visible = false;
+            InvokeAsync(() =>
+            {
+                _toasts.Remove(toast);
+                StateHasChanged();
+            });
+            timer.Dispose();
+        };
+        timer.Start();
+    }
+
+    public void Success(string message) => Show(message, "success");
+    public void Error(string message) => Show(message, "error");
+    public void Info(string message) => Show(message, "info");
+    public void Warning(string message) => Show(message, "warning");
+
+    private void Remove(ToastItem toast)
+    {
+        _toasts.Remove(toast);
+    }
+
+    private string GetIcon(string type) => type switch
+    {
+        "success" => "fa-check-circle",
+        "error" => "fa-exclamation-circle",
+        "warning" => "fa-exclamation-triangle",
+        _ => "fa-info-circle"
+    };
+
+    private string GetTitle(string type) => type switch
+    {
+        "success" => "Başarılı",
+        "error" => "Hata",
+        "warning" => "Uyarı",
+        _ => "Bilgi"
+    };
+
+    public class ToastItem
+    {
+        public string Message { get; set; } = "";
+        public string Type { get; set; } = "info";
+        public bool Visible { get; set; } = true;
+    }
+}

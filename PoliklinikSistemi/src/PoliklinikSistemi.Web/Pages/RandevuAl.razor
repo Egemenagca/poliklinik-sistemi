@@ -1,0 +1,411 @@
+@page "/randevu-al"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Randevu Al — Poliklinik</PageTitle>
+<Toast @ref="toast" />
+
+<div class="animate-fade">
+    <div style="margin-bottom: 2.5rem;">
+        <h1 style="color: var(--primary); margin-bottom: 0.4rem;">
+            <i class="fas fa-calendar-plus"></i> Randevu Al
+        </h1>
+        <p style="color: var(--text-muted);">Adım adım randevunuzu planlayın.</p>
+    </div>
+
+    <!-- Adım İlerleme Çubuğu -->
+    <div class="step-bar">
+        <div class="step @(AdimAktif(1))">
+            <div class="step-circle">1</div>
+            <span>Uzmanlık</span>
+        </div>
+        <div class="step-line @(selectedUzmanlikId > 0 ? "active" : "")"></div>
+        <div class="step @(AdimAktif(2))">
+            <div class="step-circle">2</div>
+            <span>Doktor</span>
+        </div>
+        <div class="step-line @(selectedDoktorId > 0 ? "active" : "")"></div>
+        <div class="step @(AdimAktif(3))">
+            <div class="step-circle">3</div>
+            <span>Tarih & Saat</span>
+        </div>
+        <div class="step-line @(!string.IsNullOrEmpty(selectedTime) ? "active" : "")"></div>
+        <div class="step @(AdimAktif(4))">
+            <div class="step-circle">4</div>
+            <span>Onay</span>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap;">
+        <!-- Sol Taraf -->
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 1.5rem;">
+
+            <!-- Adım 1: Uzmanlık -->
+            <div class="card step-card @(selectedUzmanlikId > 0 ? "step-done" : "step-active")">
+                <div class="step-header">
+                    <div class="step-num @(selectedUzmanlikId > 0 ? "done" : "")">
+                        @if (selectedUzmanlikId > 0) { <i class="fas fa-check"></i> } else { <span>1</span> }
+                    </div>
+                    <h3>Uzmanlık Seçin</h3>
+                </div>
+                @if (uzmanliklar == null)
+                {
+                    <div style="display: flex; gap: 0.5rem; align-items: center; color: var(--text-muted);">
+                        <i class="fas fa-spinner fa-spin"></i> Yükleniyor...
+                    </div>
+                }
+                else
+                {
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; margin-top: 0.5rem;">
+                        @foreach (var uzm in uzmanliklar)
+                        {
+                            <div class="uzm-card @(selectedUzmanlikId == uzm.Id ? "uzm-selected" : "")"
+                                 @onclick="() => UzmanlikSec(uzm.Id)">
+                                <div style="font-size: 1.5rem; margin-bottom: 0.25rem;">@uzm.Ikon</div>
+                                <div style="font-size: 0.82rem; font-weight: 600;">@uzm.Ad</div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- Adım 2: Doktor -->
+            <div class="card step-card @(selectedUzmanlikId == 0 ? "step-disabled" : (selectedDoktorId > 0 ? "step-done" : "step-active"))">
+                <div class="step-header">
+                    <div class="step-num @(selectedDoktorId > 0 ? "done" : "")">
+                        @if (selectedDoktorId > 0) { <i class="fas fa-check"></i> } else { <span>2</span> }
+                    </div>
+                    <h3>Doktor Seçin</h3>
+                </div>
+                @if (selectedUzmanlikId == 0)
+                {
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+                        <i class="fas fa-arrow-up" style="color: var(--primary);"></i> Önce uzmanlık seçin.
+                    </p>
+                }
+                else if (doktorlar == null)
+                {
+                    <div style="display: flex; gap: 0.5rem; align-items: center; color: var(--text-muted); margin-top: 0.5rem;">
+                        <i class="fas fa-spinner fa-spin"></i> Yükleniyor...
+                    </div>
+                }
+                else if (!doktorlar.Any())
+                {
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+                        <i class="fas fa-info-circle"></i> Bu alanda henüz doktor bulunmuyor.
+                    </p>
+                }
+                else
+                {
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem;">
+                        @foreach (var d in doktorlar)
+                        {
+                            <div class="doktor-card @(selectedDoktorId == d.Id ? "doktor-selected" : "")"
+                                 @onclick="() => DoktorSec(d.Id)">
+                                <div class="doktor-avatar">@d.Ad.FirstOrDefault()</div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 600; font-size: 0.95rem;">@d.Unvan @d.Ad @d.Soyad</div>
+                                    @if (!string.IsNullOrEmpty(d.Biyografi))
+                                    {
+                                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem; line-height: 1.3;">@d.Biyografi</div>
+                                    }
+                                </div>
+                                @if (selectedDoktorId == d.Id)
+                                {
+                                    <i class="fas fa-check-circle" style="color: var(--primary); font-size: 1.2rem;"></i>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Sağ Taraf -->
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 1.5rem;">
+
+            <!-- Adım 3: Tarih & Saat -->
+            <div class="card step-card @(selectedDoktorId == 0 ? "step-disabled" : (!string.IsNullOrEmpty(selectedTime) ? "step-done" : "step-active"))">
+                <div class="step-header">
+                    <div class="step-num @(!string.IsNullOrEmpty(selectedTime) ? "done" : "")">
+                        @if (!string.IsNullOrEmpty(selectedTime)) { <i class="fas fa-check"></i> } else { <span>3</span> }
+                    </div>
+                    <h3>Tarih ve Saat</h3>
+                </div>
+
+                @if (selectedDoktorId == 0)
+                {
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+                        <i class="fas fa-arrow-up" style="color: var(--primary);"></i> Önce doktor seçin.
+                    </p>
+                }
+                else
+                {
+                    <div style="margin-top: 0.75rem;">
+                        <label class="form-label">Randevu Tarihi</label>
+                        <input type="date" class="form-control" style="margin-bottom: 1.25rem;"
+                               @bind="selectedDate" @bind:event="oninput"
+                               min="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")"
+                               max="@DateTime.Now.AddDays(60).ToString("yyyy-MM-dd")"
+                               @onchange="TarihDegisti" />
+
+                        <label class="form-label">Müsait Saatler</label>
+                        @if (isLoadingSlots)
+                        {
+                            <div style="display: flex; gap: 0.5rem; align-items: center; color: var(--text-muted);">
+                                <i class="fas fa-spinner fa-spin"></i> Saatler yükleniyor...
+                            </div>
+                        }
+                        else if (availableSlots != null && availableSlots.Any())
+                        {
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;">
+                                @foreach (var slot in availableSlots)
+                                {
+                                    <button class="slot-btn @(selectedTime == slot ? "slot-selected" : "")"
+                                            @onclick="() => { selectedTime = slot; }">
+                                        @slot
+                                    </button>
+                                }
+                            </div>
+                        }
+                        else if (availableSlots != null && !availableSlots.Any())
+                        {
+                            <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 0.75rem; font-size: 0.9rem; color: #c2410c;">
+                                <i class="fas fa-calendar-times"></i> Bu tarihte müsait saat bulunmuyor. Başka bir tarih seçin.
+                            </div>
+                        }
+                        else
+                        {
+                            <p style="color: var(--text-muted); font-size: 0.9rem;">Tarih seçtikten sonra müsait saatler görünür.</p>
+                        }
+                    </div>
+                }
+            </div>
+
+            <!-- Adım 4: Not & Onay -->
+            <div class="card step-card @(string.IsNullOrEmpty(selectedTime) ? "step-disabled" : "step-active")">
+                <div class="step-header">
+                    <div class="step-num">4</div>
+                    <h3>Not ve Onay</h3>
+                </div>
+
+                @if (!string.IsNullOrEmpty(selectedTime))
+                {
+                    <!-- Özet -->
+                    <div style="background: var(--primary-light); border-radius: 10px; padding: 1rem; margin: 0.75rem 0; font-size: 0.9rem;">
+                        <div style="display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; color: var(--text-dark);">
+                            <span style="color: var(--text-muted);">Uzmanlık:</span>
+                            <strong>@(uzmanliklar?.FirstOrDefault(u => u.Id == selectedUzmanlikId)?.Ad)</strong>
+                            <span style="color: var(--text-muted);">Doktor:</span>
+                            <strong>@(doktorlar?.FirstOrDefault(d => d.Id == selectedDoktorId)?.TamAd)</strong>
+                            <span style="color: var(--text-muted);">Tarih:</span>
+                            <strong>@selectedDate.ToString("dd MMMM yyyy dddd")</strong>
+                            <span style="color: var(--text-muted);">Saat:</span>
+                            <strong style="color: var(--primary);">@selectedTime</strong>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <label class="form-label">Şikayetiniz / Not (isteğe bağlı)</label>
+                        <textarea class="form-control" style="height: 80px; resize: none;"
+                                  placeholder="Doktorunuza iletmek istediğiniz ön bilgi..." @bind="notlar"></textarea>
+                    </div>
+
+                    <button class="btn btn-primary" style="width: 100%; justify-content: center; padding: 1rem; font-size: 1rem;"
+                            @onclick="RandevuOnayla" disabled="@isSubmitting">
+                        @if (isSubmitting)
+                        {
+                            <i class="fas fa-spinner fa-spin"></i>
+                            <span>İşleniyor...</span>
+                        }
+                        else
+                        {
+                            <i class="fas fa-calendar-check"></i>
+                            <span>Randevuyu Onayla</span>
+                        }
+                    </button>
+                }
+                else
+                {
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+                        <i class="fas fa-arrow-up" style="color: var(--primary);"></i> Saat seçtikten sonra onaylayabilirsiniz.
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .step-bar {
+        display: flex; align-items: center; margin-bottom: 2.5rem; flex-wrap: wrap; gap: 0.5rem;
+    }
+    .step {
+        display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+        font-size: 0.78rem; font-weight: 600; color: var(--text-muted); min-width: 60px;
+    }
+    .step.active { color: var(--primary); }
+    .step.done   { color: #10b981; }
+    .step-circle {
+        width: 32px; height: 32px; border-radius: 50%;
+        background: var(--border); color: var(--text-muted);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 0.85rem;
+    }
+    .step.active .step-circle { background: var(--primary); color: white; }
+    .step.done   .step-circle { background: #10b981; color: white; }
+    .step-line { flex: 1; height: 2px; background: var(--border); min-width: 20px; }
+    .step-line.active { background: #10b981; }
+
+    .step-card { transition: opacity 0.2s, box-shadow 0.2s; }
+    .step-disabled { opacity: 0.45; pointer-events: none; }
+    .step-done { border-top: 3px solid #10b981 !important; }
+    .step-active { border-top: 3px solid var(--primary) !important; }
+    .step-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .step-num {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: var(--primary-light); color: var(--primary);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; flex-shrink: 0; font-size: 0.9rem;
+    }
+    .step-num.done { background: #d1fae5; color: #047857; }
+    .step-header h3 { margin: 0; font-size: 1.1rem; }
+
+    .uzm-card {
+        padding: 0.75rem; border: 2px solid var(--border); border-radius: 10px;
+        text-align: center; cursor: pointer; transition: all 0.2s;
+        background: white;
+    }
+    .uzm-card:hover { border-color: var(--primary); background: var(--primary-light); transform: translateY(-2px); }
+    .uzm-selected { border-color: var(--primary) !important; background: var(--primary-light) !important; box-shadow: 0 0 0 3px rgba(26,111,191,0.15); }
+
+    .doktor-card {
+        display: flex; align-items: center; gap: 1rem;
+        padding: 0.9rem; border: 2px solid var(--border);
+        border-radius: 12px; cursor: pointer; transition: all 0.2s; background: white;
+    }
+    .doktor-card:hover { border-color: var(--primary); transform: translateX(4px); }
+    .doktor-selected { border-color: var(--primary) !important; background: var(--primary-light) !important; }
+    .doktor-avatar {
+        width: 44px; height: 44px; border-radius: 50%;
+        background: var(--primary); color: white;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 1.1rem; flex-shrink: 0;
+    }
+
+    .slot-btn {
+        padding: 0.5rem; border: 2px solid var(--border); border-radius: 8px;
+        background: white; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+        color: var(--text-dark); transition: all 0.15s;
+    }
+    .slot-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .slot-selected { border-color: var(--primary) !important; background: var(--primary) !important; color: white !important; }
+
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.4rem; }
+</style>
+
+@code {
+    [Parameter][SupplyParameterFromQuery] public int? uzmanlikId { get; set; }
+
+    private Toast toast = null!;
+    private List<UzmanlikDto>? uzmanliklar;
+    private List<DoktorDto>? doktorlar;
+    private List<string>? availableSlots;
+
+    private int selectedUzmanlikId;
+    private int selectedDoktorId;
+    private DateTime selectedDate = DateTime.Now.AddDays(1);
+    private string? selectedTime;
+    private string? notlar;
+
+    private bool isLoadingSlots = false;
+    private bool isSubmitting = false;
+
+    private string AdimAktif(int adim)
+    {
+        return adim switch
+        {
+            1 => selectedUzmanlikId > 0 ? "done" : "active",
+            2 => selectedDoktorId > 0 ? "done" : (selectedUzmanlikId > 0 ? "active" : ""),
+            3 => !string.IsNullOrEmpty(selectedTime) ? "done" : (selectedDoktorId > 0 ? "active" : ""),
+            4 => !string.IsNullOrEmpty(selectedTime) ? "active" : "",
+            _ => ""
+        };
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        uzmanliklar = await Api.GetUzmanliklar();
+        if (uzmanlikId.HasValue && uzmanlikId > 0)
+        {
+            selectedUzmanlikId = uzmanlikId.Value;
+            await LoadDoktorlar();
+        }
+    }
+
+    private async Task UzmanlikSec(int id)
+    {
+        selectedUzmanlikId = id;
+        selectedDoktorId = 0;
+        selectedTime = null;
+        availableSlots = null;
+        await LoadDoktorlar();
+    }
+
+    private async Task LoadDoktorlar()
+    {
+        doktorlar = null;
+        doktorlar = await Api.GetDoktorlar(selectedUzmanlikId);
+    }
+
+    private async Task DoktorSec(int id)
+    {
+        selectedDoktorId = id;
+        selectedTime = null;
+        availableSlots = null;
+        await LoadSlots();
+    }
+
+    private async Task TarihDegisti(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var tarih))
+        {
+            selectedDate = tarih;
+            selectedTime = null;
+            if (selectedDoktorId > 0) await LoadSlots();
+        }
+    }
+
+    private async Task LoadSlots()
+    {
+        isLoadingSlots = true;
+        availableSlots = await Api.GetMusaitSlotlar(selectedDoktorId, selectedDate);
+        isLoadingSlots = false;
+    }
+
+    private async Task RandevuOnayla()
+    {
+        if (string.IsNullOrEmpty(selectedTime)) return;
+
+        isSubmitting = true;
+        var request = new RandevuAlRequest(
+            selectedDoktorId,
+            selectedUzmanlikId,
+            selectedDate,
+            TimeSpan.Parse(selectedTime),
+            string.IsNullOrWhiteSpace(notlar) ? null : notlar
+        );
+
+        var (ok, mesaj) = await Api.RandevuAl(request);
+        if (ok)
+        {
+            Navigation.NavigateTo("randevularim");
+        }
+        else
+        {
+            toast.Error(mesaj);
+        }
+        isSubmitting = false;
+    }
+}

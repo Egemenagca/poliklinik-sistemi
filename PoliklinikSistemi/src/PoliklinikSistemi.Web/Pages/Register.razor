@@ -1,0 +1,196 @@
+@page "/register"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Kayıt Ol — Poliklinik</PageTitle>
+
+<div class="animate-fade" style="max-width: 520px; margin: 2rem auto;">
+    <div class="card" style="border-top: 4px solid var(--primary);">
+
+        <!-- Başlık -->
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem;">
+                <i class="fas fa-user-plus"></i>
+            </div>
+            <h1 style="color: var(--primary); font-size: 1.6rem;">Yeni Hesap Oluştur</h1>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Randevu almaya başlamak için kayıt olun</p>
+        </div>
+
+        @if (isSuccess)
+        {
+            <div style="background: #d1fae5; border: 1px solid #6ee7b7; padding: 2rem; border-radius: 12px; text-align: center; margin-bottom: 1.5rem;">
+                <i class="fas fa-check-circle" style="font-size: 2.5rem; color: #047857; display: block; margin-bottom: 0.75rem;"></i>
+                <h3 style="color: #047857; margin-bottom: 0.5rem;">Kayıt Başarılı!</h3>
+                <p style="color: #065f46;">Hesabınız oluşturuldu. Şimdi giriş yapabilirsiniz.</p>
+            </div>
+            <button class="btn btn-primary" style="width: 100%; justify-content: center;" @onclick='() => Navigation.NavigateTo("login")'>
+                <i class="fas fa-sign-in-alt"></i> Giriş Ekranına Git
+            </button>
+        }
+        else
+        {
+            @if (errorList != null && errorList.Any())
+            {
+                <div style="background: #fee2e2; color: #dc2626; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+                    <div style="font-weight: 700; margin-bottom: 0.5rem;"><i class="fas fa-exclamation-circle"></i> Lütfen şu hataları düzeltin:</div>
+                    <ul style="margin: 0; padding-left: 1.25rem;">
+                        @foreach (var err in errorList) { <li>@err</li> }
+                    </ul>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div style="background: #fee2e2; color: #dc2626; padding: 1rem; border-radius: 10px; margin-bottom: 1.5rem; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fas fa-exclamation-circle"></i> @errorMessage
+                </div>
+            }
+
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label class="form-label">Ad *</label>
+                        <input type="text" class="form-control" placeholder="Adınız" @bind="dto.Ad" @onkeydown="HandleKeyDown" />
+                    </div>
+                    <div>
+                        <label class="form-label">Soyad *</label>
+                        <input type="text" class="form-control" placeholder="Soyadınız" @bind="dto.Soyad" @onkeydown="HandleKeyDown" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">E-posta *</label>
+                    <div style="position: relative;">
+                        <i class="fas fa-envelope" style="position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #94a3b8;"></i>
+                        <input type="email" class="form-control" style="padding-left: 2.5rem;"
+                               placeholder="ornek@mail.com" @bind="dto.Email" @onkeydown="HandleKeyDown" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">Telefon</label>
+                    <div style="position: relative;">
+                        <i class="fas fa-phone" style="position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #94a3b8;"></i>
+                        <input type="tel" class="form-control" style="padding-left: 2.5rem;"
+                               placeholder="05xx xxx xx xx" @bind="dto.Telefon" @onkeydown="HandleKeyDown" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label">Şifre * <span style="font-weight: 400; text-transform: none; letter-spacing: 0;">(en az 6 karakter)</span></label>
+                    <div style="position: relative;">
+                        <i class="fas fa-lock" style="position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #94a3b8;"></i>
+                        <input type="@(sifreGoster ? "text" : "password")" class="form-control" style="padding-left: 2.5rem; padding-right: 2.75rem;"
+                               placeholder="••••••••" @bind="dto.Sifre" @onkeydown="HandleKeyDown" />
+                        <button type="button" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; cursor: pointer;"
+                                @onclick="() => sifreGoster = !sifreGoster">
+                            <i class="fas @(sifreGoster ? "fa-eye-slash" : "fa-eye")"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Şifre güç göstergesi -->
+                @if (!string.IsNullOrEmpty(dto.Sifre))
+                {
+                    var guc = SifreGucu(dto.Sifre);
+                    <div>
+                        <div style="height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;">
+                            <div style="width: @(guc.Pct)%; height: 100%; background: @guc.Renk; transition: width 0.3s, background 0.3s; border-radius: 2px;"></div>
+                        </div>
+                        <div style="font-size: 0.78rem; margin-top: 0.25rem; color: @guc.Renk; font-weight: 600;">@guc.Etiket</div>
+                    </div>
+                }
+
+                <button class="btn btn-primary" style="width: 100%; justify-content: center; padding: 0.9rem; font-size: 1rem;" @onclick="HandleRegister" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Kayıt oluşturuluyor...</span>
+                    }
+                    else
+                    {
+                        <i class="fas fa-user-plus"></i>
+                        <span>Kayıt Ol</span>
+                    }
+                </button>
+            </div>
+
+            <p style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-muted);">
+                Zaten hesabınız var mı?
+                <a href="login" style="color: var(--primary); font-weight: 700; text-decoration: none;">Giriş Yap</a>
+            </p>
+        }
+    </div>
+</div>
+
+<style>
+    .form-label { display: block; font-size: 0.82rem; font-weight: 700; color: #64748b; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; }
+</style>
+
+@code {
+    private KayitDto dto = new();
+    private string? errorMessage;
+    private string[]? errorList;
+    private bool isLoading = false;
+    private bool isSuccess = false;
+    private bool sifreGoster = false;
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleRegister();
+    }
+
+    private (string Pct, string Renk, string Etiket) SifreGucu(string sifre)
+    {
+        int puan = 0;
+        if (sifre.Length >= 6) puan++;
+        if (sifre.Length >= 10) puan++;
+        if (sifre.Any(char.IsDigit)) puan++;
+        if (sifre.Any(char.IsUpper)) puan++;
+        if (sifre.Any(c => "!@#$%^&*()-_=+[]{}|;':\",./<>?".Contains(c))) puan++;
+
+        return puan switch
+        {
+            <= 1 => ("25", "#ef4444", "Çok Zayıf"),
+            2    => ("50", "#f59e0b", "Zayıf"),
+            3    => ("70", "#3b82f6", "Orta"),
+            4    => ("90", "#10b981", "Güçlü"),
+            _    => ("100", "#059669", "Çok Güçlü")
+        };
+    }
+
+    private async Task HandleRegister()
+    {
+        errorMessage = null;
+        errorList = null;
+
+        if (string.IsNullOrWhiteSpace(dto.Ad) || string.IsNullOrWhiteSpace(dto.Soyad) ||
+            string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Sifre))
+        {
+            errorMessage = "Lütfen zorunlu alanları doldurun.";
+            return;
+        }
+
+        if (!dto.Email.Contains("@"))
+        {
+            errorMessage = "Geçerli bir e-posta adresi girin.";
+            return;
+        }
+
+        isLoading = true;
+        var result = await Api.Register(dto);
+
+        if (result.Basarili)
+        {
+            isSuccess = true;
+        }
+        else
+        {
+            if (result.Hatalar?.Any() == true)
+                errorList = result.Hatalar;
+            else
+                errorMessage = "Kayıt işlemi başarısız. Lütfen tekrar deneyin.";
+        }
+        isLoading = false;
+    }
+}

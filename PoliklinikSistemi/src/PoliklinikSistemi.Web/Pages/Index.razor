@@ -1,0 +1,211 @@
+@page "/"
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Poliklinik Randevu Sistemi</PageTitle>
+
+<div class="animate-fade">
+    <!-- Hero Bölümü -->
+    <div class="hero-section">
+        <div class="hero-text">
+            <div class="hero-badge">
+                <i class="fas fa-robot"></i> ML.NET Destekli Yapay Zeka
+            </div>
+            <h1>Sağlığınız İçin<br/><span class="hero-accent">Doğru Uzmana</span><br/>Ulaşın</h1>
+            <p>Şikayetlerinizi anlatın, yapay zeka sizi doğru bölüme yönlendirsin. Saniyeler içinde randevu alın.</p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <button class="btn btn-primary hero-btn" @onclick='() => Navigation.NavigateTo("randevu-al")'>
+                    <i class="fas fa-calendar-plus"></i> Randevu Al
+                </button>
+                <button class="btn btn-outline hero-btn" @onclick='() => Navigation.NavigateTo("chatbot")'>
+                    <i class="fas fa-robot"></i> Şikayet Analizi
+                </button>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="hero-card floating">
+                <i class="fas fa-robot" style="color: var(--primary); font-size: 2rem; margin-bottom: 0.5rem;"></i>
+                <div style="font-weight: 700; font-size: 0.9rem;">Dr. Bot</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">7/24 Yapay Zeka Asistanı</div>
+            </div>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <span class="stat-num">@toplamDoktor</span>
+                    <span>Uzman Doktor</span>
+                </div>
+                <div class="hero-stat">
+                    <span class="stat-num">@uzmanlikSayisi</span>
+                    <span>Uzmanlık Alanı</span>
+                </div>
+                <div class="hero-stat">
+                    <span class="stat-num">7/24</span>
+                    <span>Hizmet Süresi</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Özellikler -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 4rem;">
+        <div class="feature-card feature-blue">
+            <div class="feature-icon"><i class="fas fa-calendar-check"></i></div>
+            <h3>Hızlı Randevu</h3>
+            <p>Uzmanlık ve doktor seçimi yaparak dakikalar içinde randevunuzu oluşturun.</p>
+            <button class="btn btn-outline" @onclick='() => Navigation.NavigateTo("randevu-al")'>
+                Hemen Başla <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+        <div class="feature-card feature-green">
+            <div class="feature-icon"><i class="fas fa-robot"></i></div>
+            <h3>Şikayet Analizi</h3>
+            <p>ML.NET yapay zeka ile şikayetlerinizi analiz edin, doğru uzmana yönlendirin.</p>
+            <button class="btn btn-outline" @onclick='() => Navigation.NavigateTo("chatbot")'>
+                Analiz Başlat <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+        <div class="feature-card feature-orange">
+            <div class="feature-icon"><i class="fas fa-bell"></i></div>
+            <h3>Otomatik Hatırlatma</h3>
+            <p>Randevularınızı unutmayın. E-posta ile zamanında hatırlatma alın.</p>
+            <button class="btn btn-outline" @onclick='() => Navigation.NavigateTo("randevularim")'>
+                Randevularım <i class="fas fa-arrow-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Uzmanlık Alanları -->
+    <div style="margin-bottom: 4rem;">
+        <div style="text-align: center; margin-bottom: 2.5rem;">
+            <h2 style="font-size: 2rem; color: var(--text-dark);">Uzmanlık Alanlarımız</h2>
+            <p style="color: var(--text-muted);">İhtiyacınıza uygun alanı seçin, size en uygun doktoru atayalım.</p>
+        </div>
+        @if (uzmanliklar == null)
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem;">
+                @for (int i = 0; i < 8; i++)
+                {
+                    <div class="uzmanlik-skeleton"></div>
+                }
+            </div>
+        }
+        else
+        {
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 1rem;">
+                @foreach (var uzm in uzmanliklar)
+                {
+                    <div class="uzmanlik-tile" @onclick='() => Navigation.NavigateTo($"randevu-al?uzmanlikId={uzm.Id}")'>
+                        <div class="uzmanlik-ikon">@uzm.Ikon</div>
+                        <div class="uzmanlik-ad">@uzm.Ad</div>
+                        @if (!string.IsNullOrEmpty(uzm.Aciklama))
+                        {
+                            <div class="uzmanlik-aciklama">@uzm.Aciklama</div>
+                        }
+                        <div class="uzmanlik-ok"><i class="fas fa-arrow-right"></i></div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Nasıl Çalışır? -->
+    <div class="how-section">
+        <h2 style="text-align: center; font-size: 2rem; margin-bottom: 2.5rem;">Nasıl Çalışır?</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2rem;">
+            @foreach (var (ikon, num, baslik, aciklama) in adimlar)
+            {
+                <div style="text-align: center;">
+                    <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem; box-shadow: 0 8px 24px rgba(26,111,191,0.3);">
+                        <i class="fas @ikon"></i>
+                    </div>
+                    <div style="font-size: 0.75rem; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem;">Adım @num</div>
+                    <h4 style="margin-bottom: 0.5rem; font-size: 1rem;">@baslik</h4>
+                    <p style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.5;">@aciklama</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .hero-section {
+        display: grid; grid-template-columns: 1fr 1fr;
+        gap: 3rem; align-items: center;
+        padding: 2rem 0 4rem; margin-bottom: 3rem;
+    }
+    .hero-badge {
+        display: inline-flex; align-items: center; gap: 0.5rem;
+        background: var(--primary-light); color: var(--primary);
+        padding: 0.4rem 1rem; border-radius: 20px;
+        font-size: 0.82rem; font-weight: 600; margin-bottom: 1.5rem;
+    }
+    .hero-text h1 { font-size: 3rem; font-weight: 900; line-height: 1.15; color: #1e293b; margin-bottom: 1rem; }
+    .hero-accent { color: var(--primary); }
+    .hero-text > p { color: var(--text-muted); font-size: 1.05rem; margin-bottom: 2rem; line-height: 1.6; }
+    .hero-btn { padding: 0.8rem 1.5rem; font-size: 0.95rem; }
+    .hero-visual { display: flex; flex-direction: column; gap: 1.5rem; align-items: center; }
+    .hero-card {
+        background: white; border-radius: 16px; padding: 2rem;
+        text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.12);
+        width: 180px;
+    }
+    .floating { animation: float 3s ease-in-out infinite; }
+    @@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+    .hero-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; justify-content: center; }
+    .hero-stat { text-align: center; background: white; padding: 1rem 1.5rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .stat-num { display: block; font-size: 1.5rem; font-weight: 800; color: var(--primary); }
+    .hero-stat > span:last-child { font-size: 0.78rem; color: var(--text-muted); }
+
+    .feature-card {
+        border-radius: 16px; padding: 2rem;
+        display: flex; flex-direction: column; gap: 0.75rem;
+        position: relative; overflow: hidden;
+    }
+    .feature-card p { color: var(--text-muted); font-size: 0.9rem; line-height: 1.5; flex: 1; }
+    .feature-blue { background: linear-gradient(135deg, #eff6ff, #dbeafe); border: 1px solid #bfdbfe; }
+    .feature-green { background: linear-gradient(135deg, #f0fdf4, #dcfce7); border: 1px solid #bbf7d0; }
+    .feature-orange { background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 1px solid #fde68a; }
+    .feature-icon { font-size: 2rem; color: var(--primary); }
+    .feature-card h3 { font-size: 1.15rem; color: #1e293b; }
+
+    .uzmanlik-tile {
+        background: white; border: 2px solid var(--border); border-radius: 14px;
+        padding: 1.5rem 1rem; text-align: center; cursor: pointer;
+        transition: all 0.25s; position: relative; overflow: hidden;
+    }
+    .uzmanlik-tile:hover { border-color: var(--primary); transform: translateY(-4px); box-shadow: 0 8px 30px rgba(26,111,191,0.15); }
+    .uzmanlik-tile:hover .uzmanlik-ok { opacity: 1; transform: translateX(0); }
+    .uzmanlik-ikon { font-size: 2rem; margin-bottom: 0.5rem; }
+    .uzmanlik-ad { font-weight: 700; font-size: 0.9rem; color: #1e293b; margin-bottom: 0.25rem; }
+    .uzmanlik-aciklama { font-size: 0.75rem; color: var(--text-muted); line-height: 1.3; }
+    .uzmanlik-ok { position: absolute; bottom: 0.5rem; right: 0.75rem; color: var(--primary); font-size: 0.75rem; opacity: 0; transform: translateX(-4px); transition: all 0.2s; }
+
+    .uzmanlik-skeleton { height: 140px; border-radius: 14px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    @@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .how-section { background: linear-gradient(135deg, #f8fafc, #f1f5f9); border-radius: 20px; padding: 3rem 2rem; margin-bottom: 2rem; }
+
+    @@media (max-width: 768px) { .hero-section { grid-template-columns: 1fr; } .hero-visual { display: none; } .hero-text h1 { font-size: 2rem; } }
+</style>
+
+@code {
+    private List<UzmanlikDto>? uzmanliklar;
+    private int toplamDoktor;
+    private int uzmanlikSayisi;
+
+    private static readonly (string, string, string, string)[] adimlar =
+    {
+        ("user-md", "1", "Uzmanlık Seçin", "Şikayetinize uygun uzmanlık alanını belirleyin."),
+        ("calendar-plus", "2", "Randevu Alın", "Müsait doktor ve saat seçin, randevunuzu oluşturun."),
+        ("bell", "3", "Hatırlatma Alın", "E-posta ile randevu hatırlatması alın."),
+        ("check-circle", "4", "Muayene Olun", "Belirtilen saat ve mekanda doktorunuzu ziyaret edin.")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        uzmanliklar = await Api.GetUzmanliklar();
+        uzmanlikSayisi = uzmanliklar?.Count ?? 0;
+
+        var doktorlar = await Api.GetDoktorlar();
+        toplamDoktor = doktorlar.Count;
+    }
+}

@@ -1,0 +1,185 @@
+@page "/profil"
+@attribute [Authorize]
+@inject ApiService Api
+@inject CustomAuthStateProvider AuthStateProvider
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+@inject NavigationManager Navigation
+
+<PageTitle>Profilim — Poliklinik</PageTitle>
+<Toast @ref="toast" />
+
+<div class="animate-fade" style="max-width: 700px; margin: 0 auto;">
+    <h1 style="color: var(--primary); margin-bottom: 2rem;">
+        <i class="fas fa-user-circle"></i> Profilim
+    </h1>
+
+    @if (profil == null)
+    {
+        <div style="text-align: center; padding: 3rem;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i>
+        </div>
+    }
+    else
+    {
+        <!-- Avatar & Özet -->
+        <div class="card" style="display: flex; align-items: center; gap: 2rem; margin-bottom: 2rem; padding: 2rem;">
+            <div style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; flex-shrink: 0;">
+                @profil.Ad.FirstOrDefault()@profil.Soyad.FirstOrDefault()
+            </div>
+            <div>
+                <div style="font-size: 1.4rem; font-weight: 700;">@profil.Ad @profil.Soyad</div>
+                <div style="color: var(--text-muted);">@profil.Email</div>
+                <div style="margin-top: 0.5rem;">
+                    <span style="background: var(--primary-light); color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                        @profil.Rol
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profil Bilgileri Formu -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
+                <i class="fas fa-edit" style="color: var(--primary);"></i> Kişisel Bilgiler
+            </h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
+                <div>
+                    <label class="form-label">Ad *</label>
+                    <input class="form-control" @bind="profilForm.Ad" placeholder="Adınız" />
+                </div>
+                <div>
+                    <label class="form-label">Soyad *</label>
+                    <input class="form-control" @bind="profilForm.Soyad" placeholder="Soyadınız" />
+                </div>
+                <div style="grid-column: 1/-1;">
+                    <label class="form-label">Telefon</label>
+                    <input class="form-control" @bind="profilForm.Telefon" placeholder="05xx xxx xx xx" />
+                </div>
+                <div style="grid-column: 1/-1;">
+                    <label class="form-label">E-posta</label>
+                    <input class="form-control" value="@profil.Email" disabled style="opacity: 0.6;" />
+                    <small style="color: var(--text-muted); font-size: 0.8rem;">E-posta adresi değiştirilemez.</small>
+                </div>
+            </div>
+            <button class="btn btn-primary" style="margin-top: 1.5rem;" @onclick="ProfilKaydet" disabled="@isSavingProfil">
+                @if (isSavingProfil) { <i class="fas fa-spinner fa-spin"></i> } else { <i class="fas fa-save"></i> }
+                Değişiklikleri Kaydet
+            </button>
+        </div>
+
+        <!-- Şifre Değiştirme -->
+        <div class="card">
+            <h3 style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem;">
+                <i class="fas fa-lock" style="color: var(--primary);"></i> Şifre Değiştir
+            </h3>
+            <div style="display: flex; flex-direction: column; gap: 1.25rem; max-width: 400px;">
+                <div>
+                    <label class="form-label">Mevcut Şifre</label>
+                    <div style="position: relative;">
+                        <input type="@(gosterMevcut ? "text" : "password")" class="form-control" @bind="sifreForm.MevcutSifre" placeholder="••••••••" />
+                        <button type="button" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer;"
+                                @onclick="() => gosterMevcut = !gosterMevcut">
+                            <i class="fas @(gosterMevcut ? "fa-eye-slash" : "fa-eye")"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Yeni Şifre</label>
+                    <div style="position: relative;">
+                        <input type="@(gosterYeni ? "text" : "password")" class="form-control" @bind="sifreForm.YeniSifre" placeholder="En az 6 karakter" />
+                        <button type="button" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer;"
+                                @onclick="() => gosterYeni = !gosterYeni">
+                            <i class="fas @(gosterYeni ? "fa-eye-slash" : "fa-eye")"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Yeni Şifre (Tekrar)</label>
+                    <input type="password" class="form-control" @bind="sifreForm.YeniSifreTekrar" placeholder="••••••••" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(sifreHata))
+                {
+                    <div style="background: #fee2e2; color: #dc2626; padding: 0.75rem; border-radius: 8px; font-size: 0.9rem;">
+                        <i class="fas fa-exclamation-circle"></i> @sifreHata
+                    </div>
+                }
+            </div>
+            <button class="btn btn-primary" style="margin-top: 1.5rem;" @onclick="SifreDegistir" disabled="@isSavingSifre">
+                @if (isSavingSifre) { <i class="fas fa-spinner fa-spin"></i> } else { <i class="fas fa-key"></i> }
+                Şifremi Değiştir
+            </button>
+        </div>
+    }
+</div>
+
+<style>
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.4rem; }
+</style>
+
+@code {
+    private Toast toast = null!;
+    private KullaniciInfo? profil;
+    private ProfilGuncelleDto profilForm = new();
+    private SifreDegistirDto sifreForm = new();
+    private bool isSavingProfil, isSavingSifre;
+    private string? sifreHata;
+    private bool gosterMevcut, gosterYeni;
+
+    protected override async Task OnInitializedAsync()
+    {
+        profil = await Api.GetProfil();
+        if (profil != null)
+        {
+            profilForm = new ProfilGuncelleDto { Ad = profil.Ad, Soyad = profil.Soyad, Telefon = profil.Telefon };
+        }
+    }
+
+    private async Task ProfilKaydet()
+    {
+        if (string.IsNullOrWhiteSpace(profilForm.Ad) || string.IsNullOrWhiteSpace(profilForm.Soyad))
+        {
+            toast.Warning("Ad ve Soyad zorunludur.");
+            return;
+        }
+        isSavingProfil = true;
+        var (ok, mesaj) = await Api.ProfilGuncelle(profilForm);
+        if (ok)
+        {
+            profil!.Ad = profilForm.Ad;
+            profil.Soyad = profilForm.Soyad;
+            profil.Telefon = profilForm.Telefon;
+            toast.Success(mesaj);
+        }
+        else toast.Error(mesaj);
+        isSavingProfil = false;
+    }
+
+    private async Task SifreDegistir()
+    {
+        sifreHata = null;
+        if (string.IsNullOrWhiteSpace(sifreForm.MevcutSifre) ||
+            string.IsNullOrWhiteSpace(sifreForm.YeniSifre) ||
+            string.IsNullOrWhiteSpace(sifreForm.YeniSifreTekrar))
+        {
+            sifreHata = "Tüm alanları doldurunuz."; return;
+        }
+        if (sifreForm.YeniSifre != sifreForm.YeniSifreTekrar)
+        {
+            sifreHata = "Yeni şifreler eşleşmiyor."; return;
+        }
+        if (sifreForm.YeniSifre.Length < 6)
+        {
+            sifreHata = "Şifre en az 6 karakter olmalıdır."; return;
+        }
+        isSavingSifre = true;
+        var (ok, mesaj) = await Api.SifreDegistir(sifreForm);
+        if (ok)
+        {
+            sifreForm = new();
+            toast.Success(mesaj);
+        }
+        else sifreHata = mesaj;
+        isSavingSifre = false;
+    }
+}

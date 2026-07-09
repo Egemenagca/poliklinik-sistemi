@@ -1,0 +1,189 @@
+@page "/login"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@inject ApiService Api
+@inject NavigationManager Navigation
+@inject CustomAuthStateProvider AuthStateProvider
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+
+<PageTitle>Giriş Yap — Poliklinik</PageTitle>
+
+<div class="animate-fade login-wrapper">
+    <div class="login-left">
+        <div class="login-brand">
+            <i class="fas fa-hospital-user"></i>
+            <span>Poliklinik</span>
+        </div>
+        <h1>Sağlıklı bir<br/>yarın için<br/><em>buradayız.</em></h1>
+        <p>7/24 hizmet veren randevu sistemimizle doktorunuza kolayca ulaşın.</p>
+        <div class="login-features">
+            <div><i class="fas fa-check-circle"></i> Hızlı randevu alma</div>
+            <div><i class="fas fa-check-circle"></i> ML.NET destekli şikayet analizi</div>
+            <div><i class="fas fa-check-circle"></i> E-posta hatırlatmaları</div>
+        </div>
+    </div>
+
+    <div class="login-right">
+        <div class="login-card">
+            <h2>Hoş Geldiniz</h2>
+            <p style="color: var(--text-muted); margin-bottom: 2rem;">Sisteme giriş yapın</p>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="error-box">
+                    <i class="fas fa-exclamation-circle"></i> @errorMessage
+                </div>
+            }
+
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <div>
+                    <label class="form-label">E-posta Adresi</label>
+                    <div class="input-icon-wrap">
+                        <i class="fas fa-envelope input-icon"></i>
+                        <input type="email" class="form-control input-with-icon"
+                               placeholder="ornek@mail.com"
+                               @bind="dto.Email"
+                               @onkeydown="HandleKeyDown" />
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Şifre</label>
+                    <div class="input-icon-wrap">
+                        <i class="fas fa-lock input-icon"></i>
+                        <input type="@(sifreGoster ? "text" : "password")" class="form-control input-with-icon"
+                               placeholder="••••••••"
+                               @bind="dto.Sifre"
+                               @onkeydown="HandleKeyDown" />
+                        <button type="button" class="input-eye" @onclick="() => sifreGoster = !sifreGoster">
+                            <i class="fas @(sifreGoster ? "fa-eye-slash" : "fa-eye")"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary login-btn" @onclick="HandleLogin" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Giriş yapılıyor...</span>
+                    }
+                    else
+                    {
+                        <i class="fas fa-sign-in-alt"></i>
+                        <span>Giriş Yap</span>
+                    }
+                </button>
+            </div>
+
+            <p style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-muted);">
+                Henüz hesabınız yok mu?
+                <a href="register" style="color: var(--primary); font-weight: 700; text-decoration: none;">Kayıt Ol</a>
+            </p>
+
+            <!-- Demo hesapları -->
+            <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">
+                    Demo Hesapları
+                </p>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <button class="demo-btn" @onclick='() => DemoDoldur("admin@poliklinik.com","Admin@123")'>
+                        <i class="fas fa-shield-alt"></i> Admin: admin@poliklinik.com
+                    </button>
+                    <button class="demo-btn" @onclick='() => DemoDoldur("ahmet.yilmaz@poliklinik.com","Doktor@123")'>
+                        <i class="fas fa-user-md"></i> Doktor: ahmet.yilmaz@poliklinik.com
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .login-wrapper {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        min-height: calc(100vh - 4rem);
+        gap: 0;
+        margin: -2rem -2rem -2rem -2rem;
+        border-radius: 20px;
+        overflow: hidden;
+    }
+    .login-left {
+        background: linear-gradient(135deg, #1a6fbf 0%, #0f4c91 60%, #0a2d5a 100%);
+        padding: 3rem;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .login-brand {
+        display: flex; align-items: center; gap: 0.75rem;
+        font-size: 1.3rem; font-weight: 800; margin-bottom: 3rem;
+    }
+    .login-brand i { font-size: 1.8rem; }
+    .login-left h1 { font-size: 2.5rem; font-weight: 900; line-height: 1.15; margin-bottom: 1.25rem; }
+    .login-left h1 em { font-style: normal; color: #60c5ff; }
+    .login-left > p { opacity: 0.85; margin-bottom: 2.5rem; line-height: 1.6; font-size: 1rem; }
+    .login-features { display: flex; flex-direction: column; gap: 0.75rem; }
+    .login-features div { display: flex; align-items: center; gap: 0.75rem; font-size: 0.95rem; opacity: 0.9; }
+    .login-features i { color: #60c5ff; }
+    .login-right { display: flex; align-items: center; justify-content: center; padding: 2rem; background: #f8fafc; }
+    .login-card { background: white; border-radius: 20px; padding: 2.5rem; width: 100%; max-width: 400px; box-shadow: 0 8px 40px rgba(0,0,0,0.1); }
+    .login-card h2 { font-size: 1.6rem; font-weight: 800; color: #1e293b; margin-bottom: 0.25rem; }
+    .error-box { background: #fee2e2; color: #dc2626; padding: 0.9rem 1rem; border-radius: 10px; margin-bottom: 1.25rem; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+    .form-label { display: block; font-size: 0.82rem; font-weight: 700; color: #64748b; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .input-icon-wrap { position: relative; }
+    .input-icon { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 0.9rem; }
+    .input-with-icon { padding-left: 2.5rem !important; padding-right: 2.75rem !important; }
+    .input-eye { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; cursor: pointer; padding: 0.2rem; }
+    .input-eye:hover { color: var(--primary); }
+    .login-btn { width: 100%; justify-content: center; padding: 0.9rem; font-size: 1rem; border-radius: 10px; }
+    .demo-btn { width: 100%; text-align: left; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.75rem; cursor: pointer; font-size: 0.82rem; color: #475569; display: flex; align-items: center; gap: 0.5rem; transition: all 0.15s; }
+    .demo-btn:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+    @@media (max-width: 768px) { .login-wrapper { grid-template-columns: 1fr; } .login-left { display: none; } }
+</style>
+
+@code {
+    private GirisDto dto = new();
+    private string? errorMessage;
+    private bool isLoading = false;
+    private bool sifreGoster = false;
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleLogin();
+    }
+
+    private void DemoDoldur(string email, string sifre)
+    {
+        dto.Email = email;
+        dto.Sifre = sifre;
+        errorMessage = null;
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Sifre))
+        {
+            errorMessage = "Lütfen e-posta ve şifrenizi girin.";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await Api.Login(dto);
+        if (result != null && !string.IsNullOrEmpty(result.Token))
+        {
+            await LocalStorage.SetItemAsync("authToken", result.Token);
+            AuthStateProvider.NotifyUserAuthentication(result.Token);
+
+            // Rol bazlı yönlendirme
+            var rol = result.Kullanici.Rol;
+            Navigation.NavigateTo(rol == "Admin" ? "/admin" : rol == "Doktor" ? "/doktor-paneli" : "/");
+        }
+        else
+        {
+            errorMessage = "E-posta veya şifre hatalı. Hesabınız kilitlenmiş olabilir.";
+        }
+        isLoading = false;
+    }
+}

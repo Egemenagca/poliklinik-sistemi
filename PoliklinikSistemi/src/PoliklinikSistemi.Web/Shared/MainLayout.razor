@@ -1,0 +1,269 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@inject CustomAuthStateProvider AuthStateProvider
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+
+<div class="app-container">
+    <div class="sidebar">
+        <a href="/" class="logo">
+            <i class="fas fa-hospital-user"></i>
+            <span>Poliklinik</span>
+        </a>
+
+        <div class="nav-links">
+            <NavLink href="" class="nav-item" Match="NavLinkMatch.All">
+                <i class="fas fa-home"></i>
+                <span>Ana Sayfa</span>
+            </NavLink>
+
+            <AuthorizeView Roles="Hasta">
+                <Authorized>
+                    <NavLink href="randevu-al" class="nav-item">
+                        <i class="fas fa-calendar-plus"></i>
+                        <span>Randevu Al</span>
+                    </NavLink>
+                    <NavLink href="randevularim" class="nav-item">
+                        <i class="fas fa-calendar-check"></i>
+                        <span>Randevularım</span>
+                    </NavLink>
+                    <NavLink href="chatbot" class="nav-item">
+                        <i class="fas fa-robot"></i>
+                        <span>Şikayet Analizi</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+
+            <AuthorizeView Roles="Doktor">
+                <Authorized>
+                    <NavLink href="doktor-paneli" class="nav-item">
+                        <i class="fas fa-stethoscope"></i>
+                        <span>Gelen Randevularım</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+
+            <AuthorizeView Roles="Admin">
+                <Authorized>
+                    <NavLink href="admin" class="nav-item admin-link">
+                        <i class="fas fa-tachometer-alt"></i>
+                        <span>Dashboard</span>
+                    </NavLink>
+                    <NavLink href="admin/kullanicilar" class="nav-item admin-link">
+                        <i class="fas fa-users"></i>
+                        <span>Kullanıcılar</span>
+                    </NavLink>
+                    <NavLink href="admin/doktorlar" class="nav-item admin-link">
+                        <i class="fas fa-user-md"></i>
+                        <span>Doktorlar</span>
+                    </NavLink>
+                    <NavLink href="admin/randevular" class="nav-item admin-link">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span>Tüm Randevular</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+
+        <div style="margin-top: auto;">
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink href="profil" class="nav-item" style="margin-bottom: 0.5rem;">
+                        <i class="fas fa-user-circle"></i>
+                        <span>Profilim</span>
+                    </NavLink>
+
+                    <div style="padding: 0.75rem 1rem; border-top: 1px solid var(--border); margin-bottom: 0.75rem;">
+                        <div style="display: flex; align-items: center; gap: 0.75rem;">
+                            <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;">
+                                @context.User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value?.FirstOrDefault()@context.User.FindFirst(System.Security.Claims.ClaimTypes.Surname)?.Value?.FirstOrDefault()
+                            </div>
+                            <div style="overflow: hidden;">
+                                <div style="font-weight: 600; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    @context.User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value
+                                    @context.User.FindFirst(System.Security.Claims.ClaimTypes.Surname)?.Value
+                                </div>
+                                <div style="color: var(--text-muted); font-size: 0.75rem;">
+                                    @context.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline" style="width: 100%; justify-content: center;" @onclick="Logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                        <span>Çıkış Yap</span>
+                    </button>
+                </Authorized>
+                <NotAuthorized>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 0;">
+                        <button class="btn btn-primary" style="width: 100%; justify-content: center;" @onclick='() => Navigation.NavigateTo("login")'>
+                            <i class="fas fa-sign-in-alt"></i>
+                            <span>Giriş Yap</span>
+                        </button>
+                        <button class="btn btn-outline" style="width: 100%; justify-content: center;" @onclick='() => Navigation.NavigateTo("register")'>
+                            <i class="fas fa-user-plus"></i>
+                            <span>Kayıt Ol</span>
+                        </button>
+                    </div>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    </div>
+
+    <main class="main-content">
+        @Body
+    </main>
+
+    @* Chatbot Floating Interface *@
+    <div class="chatbot-bubble" @onclick="ToggleChat">
+        <i class="fas @(isChatOpen ? "fa-times" : "fa-comment-medical")"></i>
+    </div>
+
+    @if (isChatOpen)
+    {
+        <div class="chatbot-window animate-fade">
+            <div class="chat-header">
+                <div style="background: white; color: var(--primary); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                    <i class="fas fa-user-md"></i>
+                </div>
+                <div>
+                    <div style="font-weight: 600;">Dr. Bot</div>
+                    <div style="font-size: 0.75rem; opacity: 0.8;">Her zaman yanınızda</div>
+                </div>
+            </div>
+            <div class="chat-messages">
+                <div class="message message-bot">
+                    Merhaba! Ben Dr. Bot. Size nasıl yardımcı olabilirim? Şikayetinizi yazın, sizi doğru uzmana yönlendireyim.
+                </div>
+                @foreach (var msg in chatHistory)
+                {
+                    <div class="message @(msg.IsBot ? "message-bot" : "message-user")">
+                        @((MarkupString)msg.Text.Replace("\n", "<br/>"))
+                    </div>
+                }
+            </div>
+            <div class="chat-input">
+                <input type="text" placeholder="Şikayetinizi buraya yazın..." @bind="currentMessage" @onkeyup="HandleKeyUp" />
+                <button class="btn btn-primary" style="padding: 0.5rem 1rem;" @onclick="SendMessage">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool isChatOpen = false;
+    private string currentMessage = "";
+    private List<ChatMessage> chatHistory = new();
+
+    private void ToggleChat() => isChatOpen = !isChatOpen;
+
+    private async Task Logout()
+    {
+        await LocalStorage.RemoveItemAsync("authToken");
+        AuthStateProvider.NotifyUserLogout();
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SendMessage();
+    }
+
+    @inject PoliklinikSistemi.Web.Services.ApiService Api
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(currentMessage)) return;
+
+        var userMsg = currentMessage;
+        
+        // Önceki bot mesajı öneri içeriyor mu kontrol et
+        var sonBotMesaj = chatHistory.LastOrDefault(m => m.IsBot && m.UzmanlikAdi != null && m.RandevuOneriliyor);
+        
+        chatHistory.Add(new ChatMessage { Text = userMsg, IsBot = false });
+        currentMessage = "";
+
+        string temizMesaj = userMsg.ToLower().Trim();
+        temizMesaj = new string(temizMesaj.Where(c => !char.IsPunctuation(c)).ToArray()).Trim();
+
+        var onayKelimeleri = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "evet", "olur", "öner", "oner", "önerir misin", "onerir misin", "göster", "goster", "lütfen",
+            "lutfen", "yes", "istiyorum", "doktor öner", "doktor oner", "hadi öner", "hadi oner",
+            "tavsiye et", "ok", "tabii", "tabiki", "tabi", "gösterir misin", "gosterir misin", 
+            "doktorları göster", "doktorlari goster", "önerirseniz sevinirim"
+        };
+
+        var retKelimeleri = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "hayır", "hayir", "istemiyorum", "kalsın", "kalsin", "yok", "no", "gerek yok", "istemem", "kalsın teşekkürler"
+        };
+
+        if (sonBotMesaj != null && onayKelimeleri.Contains(temizMesaj))
+        {
+            var uzmanlikAdi = sonBotMesaj.UzmanlikAdi;
+            var uzmanliklar = await Api.GetUzmanliklar();
+            var uzm = uzmanliklar.FirstOrDefault(x => x.Ad == uzmanlikAdi);
+            
+            List<PoliklinikSistemi.Web.Models.DoktorDto> doktorlar = new();
+            if (uzm != null)
+            {
+                doktorlar = await Api.GetDoktorlar(uzm.Id);
+            }
+
+            string botYanit;
+            if (doktorlar.Any())
+            {
+                var drListesi = string.Join("<br/>", doktorlar.Select(d => $"👨‍⚕️ <strong>{d.Unvan} {d.Ad} {d.Soyad}</strong>"));
+                botYanit = $"Memnuniyetle! <strong>{uzmanlikAdi}</strong> bölümümüzdeki uygun doktorlarımız:<br/><br/>{drListesi}<br/><br/>Bu doktorlarımızdan dilediğinize randevu almak için menüden Randevu Al sayfasına gidebilirsiniz. 📅";
+            }
+            else
+            {
+                botYanit = $"Şu anda <strong>{uzmanlikAdi}</strong> bölümümüzde aktif doktorumuz bulunmamaktadır.";
+            }
+
+            chatHistory.Add(new ChatMessage
+            {
+                Text = botYanit,
+                IsBot = true,
+                UzmanlikAdi = uzmanlikAdi,
+                RandevuOneriliyor = true
+            });
+        }
+        else if (sonBotMesaj != null && retKelimeleri.Contains(temizMesaj))
+        {
+            chatHistory.Add(new ChatMessage
+            {
+                Text = "Peki, nasıl isterseniz. Başka bir şikayetiniz veya yardımcı olabileceğim bir konu var mı? 🌸",
+                IsBot = true,
+                RandevuOneriliyor = false
+            });
+        }
+        else
+        {
+            var response = await Api.ChatbotAnaliz(userMsg);
+            if (response != null)
+            {
+                chatHistory.Add(new ChatMessage 
+                { 
+                    Text = response.BotYaniti, 
+                    IsBot = true,
+                    UzmanlikAdi = response.RandevuOneriliyor ? response.TahminEdilenUzmanlik : null,
+                    RandevuOneriliyor = response.RandevuOneriliyor
+                });
+            }
+            else
+            {
+                chatHistory.Add(new ChatMessage { Text = "Üzgünüm, şu anda hizmet veremiyorum.", IsBot = true });
+            }
+        }
+    }
+
+    public class ChatMessage 
+    { 
+        public string Text { get; set; } = ""; 
+        public bool IsBot { get; set; } 
+        public string? UzmanlikAdi { get; set; }
+        public bool RandevuOneriliyor { get; set; }
+    }
+}

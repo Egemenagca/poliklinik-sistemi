@@ -1,0 +1,415 @@
+@page "/chatbot"
+@attribute [Authorize]
+@inject ApiService Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Dr. Bot — Şikayet Analizi</PageTitle>
+
+<div class="animate-fade chatbot-page">
+    <!-- Sol Panel: Bilgi -->
+    <div class="chatbot-info-panel">
+        <div class="bot-avatar-large">
+            <i class="fas fa-robot"></i>
+        </div>
+        <h2>Dr. Bot</h2>
+        <p>Yapay zeka destekli şikayet analiz asistanı</p>
+
+        <div class="info-badges">
+            <div class="info-badge">
+                <i class="fas fa-brain"></i>
+                <span>ML.NET Destekli</span>
+            </div>
+            <div class="info-badge">
+                <i class="fas fa-clock"></i>
+                <span>7/24 Hizmet</span>
+            </div>
+            <div class="info-badge">
+                <i class="fas fa-shield-alt"></i>
+                <span>Gizlilik Odaklı</span>
+            </div>
+        </div>
+
+        <div class="how-it-works">
+            <h4><i class="fas fa-info-circle"></i> Nasıl Çalışır?</h4>
+            <ol>
+                <li>Şikayetlerinizi doğal dilde yazın</li>
+                <li>Yapay zeka semptomları analiz eder</li>
+                <li>En uygun uzmanlık önerilir</li>
+                <li>Tek tıkla randevu alın</li>
+            </ol>
+        </div>
+
+        <div style="margin-top: 1.5rem;">
+            <p style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">
+                ⚠️ Dr. Bot tıbbi tanı koymaz. Doktor muayenesinin yerini tutmaz.
+            </p>
+        </div>
+    </div>
+
+    <!-- Sağ Panel: Sohbet -->
+    <div class="chatbot-chat-panel">
+        <!-- Başlık -->
+        <div class="chat-panel-header">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div class="bot-avatar-small"><i class="fas fa-robot"></i></div>
+                <div>
+                    <div style="font-weight: 700;">Dr. Bot</div>
+                    <div class="online-indicator"><span class="dot"></span> Çevrimiçi</div>
+                </div>
+            </div>
+            <button class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;" @onclick="Temizle">
+                <i class="fas fa-redo"></i> Sıfırla
+            </button>
+        </div>
+
+        <!-- Mesajlar -->
+        <div class="chat-messages-area" id="chatScrollArea">
+            <!-- Karşılama -->
+            <div class="message-row bot-row">
+                <div class="msg-avatar"><i class="fas fa-robot"></i></div>
+                <div class="message-bubble bot-bubble">
+                    <p>Merhaba! 👋 Ben <strong>Dr. Bot</strong>, yapay zeka destekli sağlık asistanınız.</p>
+                    <p style="margin-top: 0.5rem;">Şikayetlerinizi detaylı olarak anlatın — <em>hangi bölgeniz ağrıyor, ne zamandır var, nasıl bir his</em> gibi bilgilerle daha doğru sonuç alırsınız.</p>
+                    <div class="message-time">Şimdi</div>
+                </div>
+            </div>
+
+            <!-- Örnek sorular -->
+            @if (!mesajlar.Any())
+            {
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0 1rem 3.5rem;">
+                    @foreach (var orn in ornekSorular)
+                    {
+                        <button class="ornek-soru" @onclick="() => OrnekSoruSec(orn)">@orn</button>
+                    }
+                </div>
+            }
+
+            <!-- Konuşma Geçmişi -->
+            @foreach (var msg in mesajlar)
+            {
+                @if (msg.IsBot)
+                {
+                    <div class="message-row bot-row">
+                        <div class="msg-avatar"><i class="fas fa-robot"></i></div>
+                        <div class="message-bubble bot-bubble">
+                            @((MarkupString)msg.Text.Replace("\n", "<br/>"))
+                            @if (msg.UzmanlikAdi != null && msg.RandevuOneriliyor)
+                            {
+                                <div class="randevu-oneri">
+                                    <div>
+                                        <div style="font-weight: 700; color: var(--primary);">@msg.UzmanlikAdi</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted);">Güven: %@msg.GuvenPct</div>
+                                    </div>
+                                    <button class="btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem;" @onclick="() => GitRandevu(msg.UzmanlikAdi!)">
+                                        <i class="fas fa-calendar-plus"></i> Randevu Al
+                                    </button>
+                                </div>
+                            }
+                            <div class="message-time">@msg.Saat</div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="message-row user-row">
+                        <div class="message-bubble user-bubble">
+                            @msg.Text
+                            <div class="message-time" style="color: rgba(255,255,255,0.7);">@msg.Saat</div>
+                        </div>
+                        <div class="msg-avatar user-avatar"><i class="fas fa-user"></i></div>
+                    </div>
+                }
+            }
+
+            <!-- Yazıyor animasyonu -->
+            @if (isAnalyzing)
+            {
+                <div class="message-row bot-row">
+                    <div class="msg-avatar"><i class="fas fa-robot"></i></div>
+                    <div class="message-bubble bot-bubble typing-bubble">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Giriş Alanı -->
+        <div class="chat-input-area">
+            <textarea class="chat-textarea" placeholder="Şikayetlerinizi yazın... (Enter = gönder, Shift+Enter = yeni satır)"
+                      @bind="inputText" @bind:event="oninput"
+                      @onkeydown="HandleKeyDown" rows="2" maxlength="500"></textarea>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem;">
+                <span style="font-size: 0.75rem; color: var(--text-muted);">@inputText.Length / 500</span>
+                <button class="btn btn-primary send-btn" @onclick="GonderMesaj"
+                        disabled="@(string.IsNullOrWhiteSpace(inputText) || isAnalyzing)">
+                    @if (isAnalyzing)
+                    {
+                        <i class="fas fa-spinner fa-spin"></i>
+                    }
+                    else
+                    {
+                        <i class="fas fa-paper-plane"></i>
+                    }
+                    Gönder
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .chatbot-page {
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 2rem;
+        height: calc(100vh - 4rem);
+        max-height: 800px;
+    }
+    .chatbot-info-panel {
+        background: white;
+        border-radius: 20px;
+        padding: 2rem 1.5rem;
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        overflow-y: auto;
+    }
+    .bot-avatar-large {
+        width: 80px; height: 80px; border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white; display: flex; align-items: center;
+        justify-content: center; font-size: 2rem;
+        margin: 0 auto 1rem; box-shadow: 0 8px 24px rgba(26,111,191,0.35);
+    }
+    .chatbot-info-panel h2 { text-align: center; color: var(--primary); margin-bottom: 0.25rem; }
+    .chatbot-info-panel > p { text-align: center; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .info-badges { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .info-badge {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: var(--bg-color); padding: 0.5rem 0.75rem;
+        border-radius: 8px; font-size: 0.85rem; font-weight: 600; color: var(--primary);
+    }
+    .how-it-works { background: var(--primary-light); border-radius: 12px; padding: 1rem; }
+    .how-it-works h4 { color: var(--primary); margin-bottom: 0.75rem; font-size: 0.9rem; }
+    .how-it-works ol { padding-left: 1.25rem; }
+    .how-it-works li { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.4rem; line-height: 1.4; }
+
+    .chatbot-chat-panel {
+        background: white; border-radius: 20px; border: 1px solid var(--border);
+        display: flex; flex-direction: column; overflow: hidden;
+    }
+    .chat-panel-header {
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+        display: flex; justify-content: space-between; align-items: center;
+        background: white;
+    }
+    .bot-avatar-small {
+        width: 40px; height: 40px; border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        color: white; display: flex; align-items: center; justify-content: center; font-size: 1rem;
+    }
+    .online-indicator { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: #10b981; }
+    .online-indicator .dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; animation: pulse 2s infinite; }
+    @@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .chat-messages-area {
+        flex: 1; overflow-y: auto; padding: 1.5rem;
+        display: flex; flex-direction: column; gap: 1rem;
+        background: linear-gradient(to bottom, #f8fafc, #f1f5f9);
+        scroll-behavior: smooth;
+    }
+    .message-row { display: flex; align-items: flex-end; gap: 0.75rem; }
+    .bot-row { flex-direction: row; }
+    .user-row { flex-direction: row-reverse; }
+    .msg-avatar {
+        width: 36px; height: 36px; border-radius: 50%;
+        background: var(--primary); color: white;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.9rem; flex-shrink: 0;
+    }
+    .user-avatar { background: #64748b; }
+    .message-bubble {
+        max-width: 75%; padding: 0.9rem 1.1rem;
+        border-radius: 18px; font-size: 0.95rem; line-height: 1.55;
+        position: relative; word-break: break-word;
+    }
+    .bot-bubble { background: white; color: var(--text-dark); border-bottom-left-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .user-bubble { background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+    .message-time { font-size: 0.72rem; margin-top: 0.4rem; color: var(--text-muted); }
+    .randevu-oneri {
+        display: flex; justify-content: space-between; align-items: center;
+        background: var(--primary-light); border-radius: 10px;
+        padding: 0.75rem 1rem; margin-top: 0.75rem; gap: 1rem;
+    }
+    .typing-bubble { padding: 0.75rem 1.25rem; }
+    .typing-bubble span {
+        display: inline-block; width: 8px; height: 8px;
+        border-radius: 50%; background: var(--primary); margin: 0 2px;
+        animation: typing 1.2s infinite;
+    }
+    .typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
+    @@keyframes typing { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px); } }
+
+    .ornek-soru {
+        background: white; border: 1px solid var(--border);
+        border-radius: 20px; padding: 0.4rem 0.9rem;
+        font-size: 0.82rem; cursor: pointer; color: var(--primary);
+        transition: all 0.2s; font-weight: 500;
+    }
+    .ornek-soru:hover { background: var(--primary-light); border-color: var(--primary); }
+
+    .chat-input-area {
+        border-top: 1px solid var(--border);
+        background: white;
+    }
+    .chat-textarea {
+        width: 100%; padding: 1rem 1.25rem;
+        border: none; outline: none; resize: none;
+        font-size: 0.95rem; font-family: inherit;
+        background: transparent; color: var(--text-dark);
+    }
+    .send-btn { border-radius: 10px; }
+
+    @@media (max-width: 768px) {
+        .chatbot-page { grid-template-columns: 1fr; height: auto; }
+        .chatbot-info-panel { display: none; }
+    }
+</style>
+
+@code {
+    private List<ChatMesaj> mesajlar = new();
+    private string inputText = "";
+    private bool isAnalyzing = false;
+    private int? konusmaId;
+
+    private string[] ornekSorular = {
+        "Göğüs ağrısı ve nefes darlığı var",
+        "Şiddetli baş ağrısı çekiyorum",
+        "Diz kapağım şişti ve ağrıyor",
+        "Moralim çok bozuk, uyuyamıyorum",
+        "Karın ağrısı ve bulantı var"
+    };
+
+    private async Task GonderMesaj()
+    {
+        var text = inputText.Trim();
+        if (string.IsNullOrWhiteSpace(text) || isAnalyzing) return;
+
+        inputText = "";
+        mesajlar.Add(new ChatMesaj { Text = text, IsBot = false, Saat = DateTime.Now.ToString("HH:mm") });
+        isAnalyzing = true;
+        await ScrollAltA();
+
+        // 1. Oturum açılmamışsa yeni konuşma başlat
+        if (konusmaId == null)
+        {
+            konusmaId = await Api.ChatbotKonusmaBaslat();
+        }
+
+        if (konusmaId != null)
+        {
+            // 2. Mesajı veritabanı loglamalı stateful endpoint'e gönder
+            var sonuc = await Api.ChatbotMesajGonder(konusmaId.Value, text);
+
+            if (sonuc != null)
+            {
+                mesajlar.Add(new ChatMesaj
+                {
+                    Text = sonuc.BotYaniti,
+                    IsBot = true,
+                    Saat = DateTime.Now.ToString("HH:mm"),
+                    UzmanlikAdi = sonuc.RandevuOneriliyor ? sonuc.TahminEdilenUzmanlik : null,
+                    GuvenPct = ((int)(sonuc.GuvenSkoru * 100)).ToString(),
+                    RandevuOneriliyor = sonuc.RandevuOneriliyor
+                });
+            }
+            else
+            {
+                mesajlar.Add(new ChatMesaj
+                {
+                    Text = "Üzgünüm, şu anda analiz gerçekleştirilemiyor. Lütfen birkaç dakika sonra tekrar deneyiniz.\n\nEğer acil durum yaşıyorsanız, lütfen 112'yi arayın.",
+                    IsBot = true,
+                    Saat = DateTime.Now.ToString("HH:mm")
+                });
+            }
+        }
+        else
+        {
+            // Fallback: Oturum başlatılamazsa (token süresi vb.) stateless devam et
+            var sonuc = await Api.ChatbotAnaliz(text);
+
+            if (sonuc != null)
+            {
+                mesajlar.Add(new ChatMesaj
+                {
+                    Text = sonuc.BotYaniti,
+                    IsBot = true,
+                    Saat = DateTime.Now.ToString("HH:mm"),
+                    UzmanlikAdi = sonuc.RandevuOneriliyor ? sonuc.TahminEdilenUzmanlik : null,
+                    GuvenPct = ((int)(sonuc.GuvenSkoru * 100)).ToString(),
+                    RandevuOneriliyor = sonuc.RandevuOneriliyor
+                });
+            }
+            else
+            {
+                mesajlar.Add(new ChatMesaj
+                {
+                    Text = "Üzgünüm, şu anda analiz gerçekleştirilemiyor. Lütfen birkaç dakika sonra tekrar deneyiniz.",
+                    IsBot = true,
+                    Saat = DateTime.Now.ToString("HH:mm")
+                });
+            }
+        }
+
+        isAnalyzing = false;
+        await ScrollAltA();
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await GonderMesaj();
+        }
+    }
+
+    private async Task OrnekSoruSec(string soru)
+    {
+        inputText = soru;
+        await GonderMesaj();
+    }
+
+    private void Temizle()
+    {
+        mesajlar.Clear();
+        inputText = "";
+        konusmaId = null;
+    }
+
+    private async Task GitRandevu(string uzmanlikAdi)
+    {
+        var uzmanliklar = await Api.GetUzmanliklar();
+        var uzm = uzmanliklar.FirstOrDefault(x => x.Ad == uzmanlikAdi);
+        Navigation.NavigateTo(uzm != null ? $"randevu-al?uzmanlikId={uzm.Id}" : "randevu-al");
+    }
+
+    private async Task ScrollAltA()
+    {
+        await Task.Delay(50);
+        try { await JS.InvokeVoidAsync("scrollToBottom", "chatScrollArea"); } catch { }
+    }
+
+    class ChatMesaj
+    {
+        public string Text { get; set; } = "";
+        public bool IsBot { get; set; }
+        public string Saat { get; set; } = "";
+        public string? UzmanlikAdi { get; set; }
+        public string? GuvenPct { get; set; }
+        public bool RandevuOneriliyor { get; set; }
+    }
+}

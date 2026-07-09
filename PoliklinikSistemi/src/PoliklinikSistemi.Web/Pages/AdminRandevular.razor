@@ -1,0 +1,120 @@
+@page "/admin/randevular"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Randevu Yönetimi — Admin</PageTitle>
+<Toast @ref="toast" />
+
+<div class="animate-fade">
+    <div style="margin-bottom: 2rem;">
+        <button class="btn btn-outline" style="margin-bottom: 1rem;" @onclick='() => Navigation.NavigateTo("admin")'>
+            <i class="fas fa-arrow-left"></i> Admin Paneli
+        </button>
+        <h1 style="color: var(--primary);"><i class="fas fa-calendar-check"></i> Randevu Yönetimi</h1>
+    </div>
+
+    <!-- Filtreler -->
+    <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+            <select class="form-control" style="width: 180px;" @bind="durumFiltre" @bind:after="Yukle">
+                <option value="">Tüm Durumlar</option>
+                <option value="Bekliyor">Bekliyor</option>
+                <option value="Onaylandi">Onaylandı</option>
+                <option value="Tamamlandi">Tamamlandı</option>
+                <option value="Iptal">İptal Edildi</option>
+            </select>
+            <span style="color: var(--text-muted); font-size: 0.9rem;">
+                Toplam <strong>@randevular.Count</strong> randevu
+            </span>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div style="text-align: center; padding: 3rem;"><i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i></div>
+    }
+    else if (!randevular.Any())
+    {
+        <div class="card" style="text-align: center; padding: 3rem;">
+            <i class="fas fa-calendar-times" style="font-size: 2.5rem; color: var(--border); margin-bottom: 1rem;"></i>
+            <p>Randevu bulunamadı.</p>
+        </div>
+    }
+    else
+    {
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            @foreach (var r in randevular)
+            {
+                <div class="card" style="padding: 1.25rem; border-left: 4px solid @GetDurumRenk(r.Durum); display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap;">
+                    <!-- Tarih -->
+                    <div style="background: var(--primary-light); color: var(--primary); padding: 0.75rem 1rem; border-radius: 8px; text-align: center; min-width: 80px;">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase;">@r.RandevuTarihi.ToString("MMM")</div>
+                        <div style="font-size: 1.5rem; font-weight: 800; line-height: 1;">@r.RandevuTarihi.Day</div>
+                        <div style="font-size: 0.8rem;">@r.RandevuSaati.ToString(@"hh\:mm")</div>
+                    </div>
+
+                    <!-- Bilgiler -->
+                    <div style="flex: 1; min-width: 200px;">
+                        <div style="font-weight: 700; margin-bottom: 0.25rem;">@r.DoktorAd</div>
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">
+                            <i class="fas fa-user"></i> @r.HastaAd &nbsp;·&nbsp;
+                            <i class="fas fa-stethoscope"></i> @r.Uzmanlik
+                        </div>
+                        @if (!string.IsNullOrEmpty(r.HastaNotlari))
+                        {
+                            <div style="margin-top: 0.5rem; font-size: 0.8rem; color: #92400e; background: #fef3c7; padding: 0.3rem 0.6rem; border-radius: 4px; display: inline-block;">
+                                <i class="fas fa-sticky-note"></i> @r.HastaNotlari
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Durum -->
+                    <div style="text-align: center; min-width: 120px;">
+                        <select class="form-control" style="font-size: 0.85rem; padding: 0.3rem 0.6rem; background: @GetDurumArka(r.Durum); color: @GetDurumRenk(r.Durum); font-weight: 600; border-color: @GetDurumRenk(r.Durum);"
+                                value="@r.Durum" @onchange="e => DurumGuncelle(r, e.Value?.ToString() ?? r.Durum)">
+                            <option value="Bekliyor">⏳ Bekliyor</option>
+                            <option value="Onaylandi">✅ Onaylandı</option>
+                            <option value="Tamamlandi">🏁 Tamamlandı</option>
+                            <option value="Iptal">❌ İptal Edildi</option>
+                        </select>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private Toast toast = null!;
+    private List<AdminRandevuDto> randevular = new();
+    private bool isLoading = true;
+    private string durumFiltre = "";
+
+    protected override async Task OnInitializedAsync() => await Yukle();
+
+    private async Task Yukle()
+    {
+        isLoading = true;
+        randevular = await Api.GetAdminRandevular(string.IsNullOrEmpty(durumFiltre) ? null : durumFiltre);
+        isLoading = false;
+    }
+
+    private async Task DurumGuncelle(AdminRandevuDto r, string yeniDurum)
+    {
+        var ok = await Api.AdminRandevuDurumGuncelle(r.Id, yeniDurum);
+        if (ok) { r.Durum = yeniDurum; toast.Success("Durum güncellendi."); }
+        else toast.Error("Güncelleme başarısız.");
+    }
+
+    private string GetDurumRenk(string d) => d switch
+    {
+        "Bekliyor" => "#f59e0b", "Onaylandi" => "#10b981",
+        "Tamamlandi" => "#3b82f6", "Iptal" => "#ef4444", _ => "#6b7280"
+    };
+    private string GetDurumArka(string d) => d switch
+    {
+        "Bekliyor" => "#fef3c7", "Onaylandi" => "#d1fae5",
+        "Tamamlandi" => "#dbeafe", "Iptal" => "#fee2e2", _ => "#f3f4f6"
+    };
+}

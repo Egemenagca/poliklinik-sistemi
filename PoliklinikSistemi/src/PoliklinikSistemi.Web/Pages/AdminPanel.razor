@@ -1,0 +1,174 @@
+@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Admin Paneli — Poliklinik</PageTitle>
+
+<div class="animate-fade">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2.5rem;">
+        <div>
+            <h1 style="color: var(--primary); margin-bottom: 0.25rem;">
+                <i class="fas fa-tachometer-alt"></i> Admin Paneli
+            </h1>
+            <p style="color: var(--text-muted);">Sistem genel bakış ve istatistikler</p>
+        </div>
+        <div style="display: flex; gap: 0.75rem;">
+            <button class="btn btn-outline" @onclick='() => Navigation.NavigateTo("admin/kullanicilar")'>
+                <i class="fas fa-users"></i> Kullanıcılar
+            </button>
+            <button class="btn btn-primary" @onclick='() => Navigation.NavigateTo("admin/doktorlar")'>
+                <i class="fas fa-user-md"></i> Doktorlar
+            </button>
+        </div>
+    </div>
+
+    @if (istatistik == null)
+    {
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+            @for (int i = 0; i < 6; i++)
+            {
+                <div class="card skeleton" style="height: 120px;"></div>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- İstatistik Kartları -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
+            <div class="stat-card stat-blue">
+                <div class="stat-icon"><i class="fas fa-users"></i></div>
+                <div class="stat-value">@istatistik.ToplamHasta</div>
+                <div class="stat-label">Toplam Hasta</div>
+            </div>
+            <div class="stat-card stat-green">
+                <div class="stat-icon"><i class="fas fa-user-md"></i></div>
+                <div class="stat-value">@istatistik.ToplamDoktor</div>
+                <div class="stat-label">Toplam Doktor</div>
+            </div>
+            <div class="stat-card stat-purple">
+                <div class="stat-icon"><i class="fas fa-calendar-day"></i></div>
+                <div class="stat-value">@istatistik.BugunRandevu</div>
+                <div class="stat-label">Bugünkü Randevu</div>
+            </div>
+            <div class="stat-card stat-orange">
+                <div class="stat-icon"><i class="fas fa-calendar-alt"></i></div>
+                <div class="stat-value">@istatistik.BuAyRandevu</div>
+                <div class="stat-label">Bu Ay Randevu</div>
+            </div>
+            <div class="stat-card stat-red">
+                <div class="stat-icon"><i class="fas fa-times-circle"></i></div>
+                <div class="stat-value">@istatistik.IptalEdilenler</div>
+                <div class="stat-label">Bu Ay İptal</div>
+            </div>
+            <div class="stat-card stat-teal">
+                <div class="stat-icon"><i class="fas fa-robot"></i></div>
+                <div class="stat-value">@istatistik.ChatbotMesaj</div>
+                <div class="stat-label">AI Mesaj (30g)</div>
+            </div>
+        </div>
+
+        <!-- Alt Bölüm -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+            <!-- Bekleyen Randevular -->
+            <div class="card">
+                <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="background: #fef3c7; color: #d97706; padding: 0.4rem 0.8rem; border-radius: 8px; font-size: 1rem;">
+                        <i class="fas fa-clock"></i> @istatistik.Bekleyenler
+                    </span>
+                    Bekleyen Randevu
+                </h3>
+                <p style="color: var(--text-muted);">
+                    @if (istatistik.Bekleyenler == 0)
+                    {
+                        <span><i class="fas fa-check-circle" style="color: #10b981;"></i> Tüm randevular işlendi.</span>
+                    }
+                    else
+                    {
+                        <span>@istatistik.Bekleyenler adet randevu onay bekliyor.</span>
+                    }
+                </p>
+                <button class="btn btn-outline" style="margin-top: 1rem;" @onclick='() => Navigation.NavigateTo("admin/randevular")'>
+                    Randevuları Görüntüle <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+
+            <!-- Uzmanlık Dağılımı -->
+            <div class="card">
+                <h3 style="margin-bottom: 1.5rem;">
+                    <i class="fas fa-chart-pie" style="color: var(--primary);"></i> Uzmanlık Dağılımı
+                </h3>
+                @foreach (var item in istatistik.UzmanlikDagilim.Take(5))
+                {
+                    var max = istatistik.UzmanlikDagilim.FirstOrDefault()?.Sayi ?? 1;
+                    var pct = max > 0 ? (item.Sayi * 100 / max) : 0;
+                    <div style="margin-bottom: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+                            <span>@item.Uzmanlik</span>
+                            <strong>@item.Sayi</strong>
+                        </div>
+                        <div style="background: var(--bg-color); border-radius: 4px; height: 8px; overflow: hidden;">
+                            <div style="width: @(pct)%; background: var(--primary); height: 100%; border-radius: 4px; transition: width 0.6s ease;"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Hızlı Erişim -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 2rem;">
+            <button class="card quick-action" @onclick='() => Navigation.NavigateTo("admin/kullanicilar")'>
+                <i class="fas fa-users" style="font-size: 1.5rem; color: #3b82f6;"></i>
+                <span>Kullanıcı Yönetimi</span>
+            </button>
+            <button class="card quick-action" @onclick='() => Navigation.NavigateTo("admin/doktorlar")'>
+                <i class="fas fa-user-md" style="font-size: 1.5rem; color: #10b981;"></i>
+                <span>Doktor Yönetimi</span>
+            </button>
+            <button class="card quick-action" @onclick='() => Navigation.NavigateTo("admin/randevular")'>
+                <i class="fas fa-calendar-check" style="font-size: 1.5rem; color: #8b5cf6;"></i>
+                <span>Randevu Yönetimi</span>
+            </button>
+            <button class="card quick-action" @onclick='() => Navigation.NavigateTo("admin/uzmanliklar")'>
+                <i class="fas fa-stethoscope" style="font-size: 1.5rem; color: #f59e0b;"></i>
+                <span>Uzmanlık Alanları</span>
+            </button>
+        </div>
+    }
+</div>
+
+<style>
+    .stat-card {
+        border-radius: 16px; padding: 1.5rem; color: white;
+        display: flex; flex-direction: column; gap: 0.5rem;
+        position: relative; overflow: hidden;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    }
+    .stat-blue   { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+    .stat-green  { background: linear-gradient(135deg, #10b981, #047857); }
+    .stat-purple { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+    .stat-orange { background: linear-gradient(135deg, #f59e0b, #b45309); }
+    .stat-red    { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+    .stat-teal   { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+    .stat-icon   { font-size: 1.5rem; opacity: 0.8; }
+    .stat-value  { font-size: 2rem; font-weight: 800; line-height: 1; }
+    .stat-label  { font-size: 0.85rem; opacity: 0.85; }
+    .quick-action {
+        display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
+        cursor: pointer; border: none; text-align: center; padding: 1.5rem;
+        transition: transform 0.2s, box-shadow 0.2s; font-size: 0.9rem; font-weight: 600;
+        color: var(--text-dark); background: white;
+    }
+    .quick-action:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.12); }
+    .skeleton { background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    @@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+</style>
+
+@code {
+    private AdminIstatistikDto? istatistik;
+
+    protected override async Task OnInitializedAsync()
+    {
+        istatistik = await Api.GetAdminIstatistikler();
+    }
+}

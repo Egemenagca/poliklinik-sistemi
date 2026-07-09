@@ -1,0 +1,234 @@
+@page "/admin/doktorlar"
+@attribute [Authorize(Roles = "Admin")]
+@inject ApiService Api
+@inject NavigationManager Navigation
+
+<PageTitle>Doktor Yönetimi — Admin</PageTitle>
+
+<Toast @ref="toast" />
+<ConfirmDialog @ref="confirmDialog" Title="Doktoru Sil"
+               Message="@($"{silinecekDoktor?.TamAd} adlı doktor silinecek. Emin misiniz?")"
+               OnConfirm="DoktorSilOnayla" OnCancel="EventCallback.Empty" />
+
+<div class="animate-fade">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+            <button class="btn btn-outline" style="margin-bottom: 1rem;" @onclick='() => Navigation.NavigateTo("admin")'>
+                <i class="fas fa-arrow-left"></i> Admin Paneli
+            </button>
+            <h1 style="color: var(--primary);"><i class="fas fa-user-md"></i> Doktor Yönetimi</h1>
+        </div>
+        <button class="btn btn-primary" @onclick="() => AcModal(null)">
+            <i class="fas fa-plus"></i> Yeni Doktor
+        </button>
+    </div>
+
+    <!-- Doktor Kartları -->
+    @if (isLoading)
+    {
+        <div style="text-align: center; padding: 3rem;"><i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--primary);"></i></div>
+    }
+    else
+    {
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+            @foreach (var d in doktorlar)
+            {
+                <div class="card" style="position: relative; border-top: 4px solid var(--primary);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <div style="width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; flex-shrink: 0;">
+                                @d.Ad.FirstOrDefault()
+                            </div>
+                            <div>
+                                <div style="font-weight: 700; font-size: 1.05rem;">@d.Unvan @d.Ad @d.Soyad</div>
+                                <div style="color: var(--text-muted); font-size: 0.85rem;">@d.Uzmanlik?.Ad</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 0.4rem;">
+                            <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" @onclick="() => AcModal(d)">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);" @onclick="() => SilOnay(d)">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--text-muted);">
+                        @if (!string.IsNullOrEmpty(d.Email))
+                        {
+                            <span><i class="fas fa-envelope"></i> @d.Email</span>
+                        }
+                        @if (!string.IsNullOrEmpty(d.Telefon))
+                        {
+                            <span><i class="fas fa-phone"></i> @d.Telefon</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrEmpty(d.Biyografi))
+                    {
+                        <p style="margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">@d.Biyografi</p>
+                    }
+                    <div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--primary); font-weight: 600;">
+                        <i class="fas fa-calendar-check"></i> @d.ToplamRandevu randevu
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Doktor Ekle/Düzenle Modal -->
+@if (modalAcik)
+{
+    <div class="confirm-overlay" @onclick="() => modalAcik = false">
+        <div class="confirm-dialog" style="max-width: 560px; text-align: left;" @onclick:stopPropagation="true">
+            <h3 style="margin-bottom: 1.5rem; color: var(--primary);">
+                <i class="fas @(editDoktor?.Id > 0 ? "fa-edit" : "fa-plus")"></i>
+                @(editDoktor?.Id > 0 ? "Doktor Düzenle" : "Yeni Doktor Ekle")
+            </h3>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div>
+                    <label class="form-label">Ad *</label>
+                    <input class="form-control" @bind="form.Ad" placeholder="Ad" />
+                </div>
+                <div>
+                    <label class="form-label">Soyad *</label>
+                    <input class="form-control" @bind="form.Soyad" placeholder="Soyad" />
+                </div>
+                <div>
+                    <label class="form-label">Ünvan</label>
+                    <select class="form-control" @bind="form.Unvan">
+                        <option value="">Seçin</option>
+                        <option value="Dr.">Dr.</option>
+                        <option value="Doç. Dr.">Doç. Dr.</option>
+                        <option value="Prof. Dr.">Prof. Dr.</option>
+                        <option value="Uzm. Dr.">Uzm. Dr.</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Uzmanlık *</label>
+                    <select class="form-control" @bind="form.UzmanlikId">
+                        <option value="0">Seçin</option>
+                        @foreach (var u in uzmanliklar)
+                        {
+                            <option value="@u.Id">@u.Ad</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">E-posta</label>
+                    <input class="form-control" @bind="form.Email" placeholder="doktor@poliklinik.com" />
+                </div>
+                <div>
+                    <label class="form-label">Telefon</label>
+                    <input class="form-control" @bind="form.Telefon" placeholder="0212-555-0001" />
+                </div>
+                <div style="grid-column: 1/-1;">
+                    <label class="form-label">Biyografi</label>
+                    <textarea class="form-control" style="height: 80px; resize: none;" @bind="form.Biyografi" placeholder="Uzmanlık ve deneyim bilgileri..."></textarea>
+                </div>
+            </div>
+            @if (!string.IsNullOrEmpty(formHata))
+            {
+                <div style="margin-top: 1rem; background: #fee2e2; color: #dc2626; padding: 0.75rem; border-radius: 8px; font-size: 0.9rem;">
+                    <i class="fas fa-exclamation-circle"></i> @formHata
+                </div>
+            }
+            <div style="display: flex; gap: 1rem; margin-top: 1.5rem; justify-content: flex-end;">
+                <button class="btn btn-outline" @onclick="() => modalAcik = false">İptal</button>
+                <button class="btn btn-primary" @onclick="Kaydet" disabled="@isSaving">
+                    @if (isSaving) { <i class="fas fa-spinner fa-spin"></i> }
+                    else { <i class="fas fa-save"></i> }
+                    Kaydet
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.4rem; }
+    .confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 10000; backdrop-filter: blur(4px); }
+    .confirm-dialog { background: white; border-radius: 16px; padding: 2rem; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+</style>
+
+@code {
+    private Toast toast = null!;
+    private ConfirmDialog confirmDialog = null!;
+
+    private List<DoktorDto> doktorlar = new();
+    private List<UzmanlikDto> uzmanliklar = new();
+    private bool isLoading = true;
+    private bool modalAcik = false;
+    private bool isSaving = false;
+    private string? formHata;
+    private DoktorDto? editDoktor;
+    private DoktorDto? silinecekDoktor;
+
+    private DoktorFormModel form = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        uzmanliklar = await Api.GetUzmanliklar();
+        await Yukle();
+    }
+
+    private async Task Yukle()
+    {
+        isLoading = true;
+        doktorlar = await Api.GetAdminDoktorlar();
+        isLoading = false;
+    }
+
+    private void AcModal(DoktorDto? doktor)
+    {
+        editDoktor = doktor;
+        formHata = null;
+        form = doktor != null ? new DoktorFormModel
+        {
+            Ad = doktor.Ad, Soyad = doktor.Soyad, Unvan = doktor.Unvan ?? "",
+            UzmanlikId = doktor.Uzmanlik?.Id ?? 0, Email = doktor.Email ?? "",
+            Telefon = doktor.Telefon ?? "", Biyografi = doktor.Biyografi ?? ""
+        } : new DoktorFormModel();
+        modalAcik = true;
+    }
+
+    private async Task Kaydet()
+    {
+        if (string.IsNullOrWhiteSpace(form.Ad) || string.IsNullOrWhiteSpace(form.Soyad) || form.UzmanlikId == 0)
+        {
+            formHata = "Ad, Soyad ve Uzmanlık zorunludur.";
+            return;
+        }
+        isSaving = true;
+        formHata = null;
+        var dto = new { form.Ad, form.Soyad, Unvan = string.IsNullOrEmpty(form.Unvan) ? (string?)null : form.Unvan, form.UzmanlikId, Biyografi = form.Biyografi, Email = form.Email, Telefon = form.Telefon };
+        var (ok, mesaj) = editDoktor?.Id > 0
+            ? await Api.DoktorGuncelle(editDoktor!.Id, dto)
+            : await Api.DoktorEkle(dto);
+        if (ok) { modalAcik = false; await Yukle(); toast.Success(mesaj); }
+        else { formHata = mesaj; }
+        isSaving = false;
+    }
+
+    private void SilOnay(DoktorDto d) { silinecekDoktor = d; confirmDialog.Show(); }
+
+    private async Task DoktorSilOnayla()
+    {
+        if (silinecekDoktor == null) return;
+        var ok = await Api.DoktorSil(silinecekDoktor.Id);
+        if (ok) { await Yukle(); toast.Success("Doktor silindi."); }
+        else toast.Error("Silme başarısız.");
+        silinecekDoktor = null;
+    }
+
+    class DoktorFormModel
+    {
+        public string Ad { get; set; } = "";
+        public string Soyad { get; set; } = "";
+        public string Unvan { get; set; } = "";
+        public int UzmanlikId { get; set; }
+        public string Email { get; set; } = "";
+        public string Telefon { get; set; } = "";
+        public string Biyografi { get; set; } = "";
+    }
+}
